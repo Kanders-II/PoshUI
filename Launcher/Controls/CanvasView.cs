@@ -124,7 +124,7 @@ namespace Launcher.Controls
             {
                 Content = WrapScroll(root);
             }
-            if (bridge != null) RegisterTree(cc, bridge);
+            if (bridge != null) bridge.RegisterPage(new[] { cc });
         }
 
         private static ScrollViewer WrapScroll(FrameworkElement content)
@@ -146,31 +146,24 @@ namespace Launcher.Controls
             _surface.Children.Clear();
 
             double w = 400, h = 300;
+            var roots = new List<CanvasControl>();
             foreach (var c in vm.Controls)
             {
                 try
                 {
                     var cc = CanvasControlFactory.Build(c, onEvent);
                     _surface.Children.Add(cc.Element);
-                    if (bridge != null) RegisterTree(cc, bridge);
+                    roots.Add(cc);
                     w = Math.Max(w, c.X + (c.Width > 0 ? c.Width : 200) + 24);
                     h = Math.Max(h, c.Y + (c.Height > 0 ? c.Height : 40) + 24);
                 }
                 catch { /* one bad control shouldn't break the page */ }
             }
+            if (bridge != null) bridge.RegisterPage(roots);
             _surface.Width = w;
             _surface.Height = h;
         }
 
-        /// <summary>Registers a control and all its descendants with the bridge so Set-UICanvas*/events
-        /// can address nested controls by Name.</summary>
-        private static void RegisterTree(CanvasControl cc, CanvasBridge bridge)
-        {
-            if (cc == null) return;
-            bridge.Register(cc);
-            if (cc.Children != null)
-                foreach (var child in cc.Children) RegisterTree(child, bridge);
-        }
 
         /// <summary>Grows the host window to fit absolute-mode content (capped to the screen), so wide
         /// dashboards/consoles aren't clipped behind a too-small default window.</summary>

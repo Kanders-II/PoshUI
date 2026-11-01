@@ -77,6 +77,11 @@ namespace Launcher.Controls
         private readonly Dictionary<string, object> _values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private readonly List<DispatcherTimer> _timers = new List<DispatcherTimer>();
+        // The current page's refresh/clock timers and control roots: dropped when the next page registers (see
+        // RegisterPage). Timers started while _timerSink points here belong to the page; otherwise to _timers.
+        private readonly List<DispatcherTimer> _pageTimers = new List<DispatcherTimer>();
+        private readonly List<CanvasControl> _pageRoots = new List<CanvasControl>();
+        private List<DispatcherTimer> _timerSink;
         private readonly List<Window> _windows = new List<Window>();   // open secondary windows (Show/Close-UICanvasWindow)
         private readonly List<Tuple<System.Windows.Input.Key, System.Windows.Input.ModifierKeys, string>> _shortcuts = new List<Tuple<System.Windows.Input.Key, System.Windows.Input.ModifierKeys, string>>();
         // ── Reactive state ───────────────────────────────────────────────────────────
@@ -240,6 +245,8 @@ $InformationPreference = 'Continue'
             StartRefresh(cc);
             StartClock(cc);
             StartWorkflow(cc);
+            // Register covers the subtree. Callers must not walk the children themselves: a control at depth d
+            // would then register d+1 times, with d+1 refresh timers and state seeds (1.4.0 - 1.5.1 did exactly that).
             foreach (var child in cc.Children) Register(child);
         }
 
@@ -460,6 +467,7 @@ $InformationPreference = 'Continue'
             _ui.Disabled = true;
 
             try { foreach (var t in _timers) t.Stop(); _timers.Clear(); } catch { }
+            try { foreach (var t in _pageTimers) t.Stop(); _pageTimers.Clear(); } catch { }
 
             // Secondary canvas windows keep the app alive under the default
             // ShutdownMode.OnLastWindowClose, so close them explicitly.
@@ -1073,7 +1081,7 @@ $InformationPreference = 'Continue'
                 CanvasControl cc;
                 try { cc = CanvasControlFactory.Build(root, (n, ev) => RunEvent(n, ev)); }
                 catch (Exception ex) { Diag("Show-UICanvasWindow build failed: " + ex.Message); return; }
-                RegisterTree(cc);
+                Register(cc);   // the whole subtree: Register recurses into children
 
                 bool noScroll = Truthy(PropStr(tmpl, "NoScroll"));
                 object body;
@@ -1253,11 +1261,45 @@ $InformationPreference = 'Continue'
             catch { return null; }
         }
 
-        private void RegisterTree(CanvasControl cc)
+        /// <summary>Registers a page's control trees for one visit. The page view is rebuilt on every visit, so
+        /// everything that ticks or listens on the page's behalf - refresh and clock timers, state bindings,
+        /// state watchers, keyboard shortcuts - is released from the previous visit first. Without that every
+        /// visit added another set: a -Refresh 1 label was soon ticking several times a second, each tick racing
+        /// the others for the runspace, and a state watcher ran its action once per visit so far. Control names
+        /// stay addressable as before, so a value set on a control of a page not shown is not refused.</summary>
+        public void RegisterPage(IEnumerable<CanvasControl> roots)
+        {
+            if (roots == null) return;
+            foreach (var t in _pageTimers) { try { t.Stop(); } catch { } }
+            _pageTimers.Clear();
+            foreach (var old in _pageRoots) ReleaseTree(old);
+            _pageRoots.Clear();
+            _timerSink = _pageTimers;
+            try
+            {
+                foreach (var cc in roots)
+                {
+                    if (cc == null) continue;
+                    _pageRoots.Add(cc);
+                    Register(cc);   // registers the whole subtree
+                }
+            }
+            finally { _timerSink = null; }
+        }
+
+        /// <summary>Drops a control tree's bindings, watchers and shortcuts (what RegisterPage releases between visits).</summary>
+        private void ReleaseTree(CanvasControl cc)
         {
             if (cc == null) return;
-            Register(cc);
-            if (cc.Children != null) foreach (var ch in cc.Children) RegisterTree(ch);
+            foreach (var list in _bindKey.Values) list.Remove(cc);
+            foreach (var list in _bindItems.Values) list.Remove(cc);
+            _bindTemplate.RemoveAll(t => ReferenceEquals(t.Item1, cc));
+            if (!string.IsNullOrEmpty(cc.Name))
+            {
+                _stateWatchers.RemoveAll(w => string.Equals(w.Item2, cc.Name, StringComparison.OrdinalIgnoreCase));
+                _shortcuts.RemoveAll(s => string.Equals(s.Item3, cc.Name, StringComparison.OrdinalIgnoreCase));
+            }
+            if (cc.Children != null) foreach (var ch in cc.Children) ReleaseTree(ch);
         }
 
         private void UnregisterTree(CanvasControl cc)
@@ -1278,7 +1320,10 @@ $InformationPreference = 'Continue'
             try
             {
                 var d = CanvasControlFactory.MiniJson.Parse(json) as System.Collections.IDictionary;
-                if (d != null) foreach (System.Collections.DictionaryEntry e in d) _state[Str(e.Key)] = e.Value;
+                // Initial values only: a key another page set, or this page set on an earlier visit, keeps its
+                // value. Re-seeding on every visit emptied a grid's rows and dropped a focus handed over from
+                // another page.
+                if (d != null) foreach (System.Collections.DictionaryEntry e in d) { var k = Str(e.Key); if (!_state.ContainsKey(k)) _state[k] = e.Value; }
             }
             catch { Diag("New-UICanvasState: could not parse initial state."); }
         }
@@ -1742,24 +1787,47 @@ $InformationPreference = 'Continue'
             if (string.IsNullOrWhiteSpace(script) || interval <= 0) return;
 
             var target = cc;
+            string tickName = string.IsNullOrEmpty(cc.Name) ? "(unnamed)" : cc.Name;
+            // At most one run in progress and one waiting per hook. The page's timers all fire on the same
+            // second and the runspace takes one script at a time; a tick that found it busy used to be dropped,
+            // so the hook with the most work lost nearly every round (a run history took 10+ seconds to fill).
+            // Waiting for the gate instead gives every hook its turn once per interval, and the cap keeps a
+            // long-running action from piling up ticks behind it.
+            int pending = 0;
             Action tick = () =>
             {
+                if (_disposed) return;
+                if (Interlocked.Increment(ref pending) > 2) { Interlocked.Decrement(ref pending); return; }
                 Task.Run(() =>
                 {
-                    if (!_gate.Wait(0)) return;   // skip tick if busy
                     object result = null;
+                    bool ran = false;
                     try
                     {
-                        using (var ps = PowerShell.Create())
+                        _gate.Wait();
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
+                        try
                         {
-                            ps.Runspace = _runspace;
-                            ps.AddScript(script);
-                            var outp = ps.Invoke();
-                            if (outp.Count > 0 && outp[outp.Count - 1] != null) result = outp[outp.Count - 1].BaseObject;
+                            if (_disposed) return;
+                            using (var ps = PowerShell.Create())
+                            {
+                                ps.Runspace = _runspace;
+                                ps.AddScript(script);
+                                var outp = ps.Invoke();
+                                if (outp.Count > 0 && outp[outp.Count - 1] != null) result = outp[outp.Count - 1].BaseObject;
+                            }
+                            ran = true;
+                        }
+                        catch { }
+                        finally
+                        {
+                            _gate.Release();
+                            // Verbose, so only a --debug run sees it: which hooks tick and what each costs.
+                            LoggingService.Trace("Refresh '" + tickName + "' " + (ran ? "ran in " + sw.ElapsedMilliseconds + " ms" : "failed"), component: "CanvasBridge");
                         }
                     }
-                    catch { }
-                    finally { _gate.Release(); }
+                    finally { Interlocked.Decrement(ref pending); }
+                    if (!ran) return;
                     var r = result;
                     _ui.BeginInvoke((Action)(() => { if (target.SetValue != null) target.SetValue(r); }));
                 });
@@ -1767,7 +1835,7 @@ $InformationPreference = 'Continue'
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(interval) };
             timer.Tick += (s, e) => tick();
             timer.Start();
-            _timers.Add(timer);
+            (_timerSink ?? _timers).Add(timer);
             // Evaluate once immediately: without this, a freshly-navigated-to page shows the control's
             // static placeholder text (e.g. "-") for the full RefreshInterval before the first tick fires,
             // which reads as a multi-second lag (Target Node / Review summary going stale-then-populating).
@@ -1804,7 +1872,7 @@ $InformationPreference = 'Continue'
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             timer.Tick += (s, e) => tick();
             timer.Start();
-            _timers.Add(timer);
+            (_timerSink ?? _timers).Add(timer);
             tick();
         }
 

@@ -62,7 +62,7 @@ Your code runs in one of three places. Picking the right one is what keeps an ap
 | **The workflow runner** | `Add-UICanvasWorkflow -Engine` steps | multi-step jobs with progress, retry and reboot-resume |
 
 The UI's session runs one thing at a time: while a slow action runs, other clicks wait and `-Refresh` ticks
-are skipped. So **put anything slow in the background or in a workflow**, and the window stays live.
+wait their turn (one per hook). So **put anything slow in the background or in a workflow**, and the window stays live.
 
 ---
 

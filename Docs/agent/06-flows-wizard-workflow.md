@@ -82,7 +82,7 @@ Add-UICanvasWorkflow [-Name <id='wf'>] [-StartLabel <s>] [-StartIcon <s>] [-Show
   [-StateFile <path>]     # persist progress for reboot-resume
 ```
 Without `-Engine`, the runner executes as one composed action on the app's shared (serialized) runspace: it
-works, but a long step blocks other actions and skips `-Refresh` ticks until it finishes. With `-Engine`, steps
+works, but a long step blocks other actions and holds `-Refresh` ticks back until it finishes. With `-Engine`, steps
 run on the engine's workflow executor in **its own runspace**, so the rest of the UI stays live throughout.
 
 ### The `$wf` step context (`-Engine`)

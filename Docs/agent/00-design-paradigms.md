@@ -112,10 +112,12 @@ Pages are screens; navigation is either engine chrome (`New-PoshUICanvas -Naviga
 or your own (buttons with `-NavigateTo`, `Show-UICanvasPage`, a custom rail in `Add-UICanvasXaml`).
 - **A page is rebuilt on every visit.** Its `-Refresh` scriptblocks fire immediately on entry — that is the
   page-load hook.
-- **Registrations accumulate.** Timers (`-Refresh`), watchers and shortcuts registered on a page are added
-  again on each visit and live until the app closes. Register shortcuts once, and throttle tickers with a
-  timestamp in `$global:`. The gate runspace persists for the life of the app, so a `$global:` set in one
-  action is visible to the next — but never to your authoring script, and never to an async block.
+- **A page's hooks live while it shows.** Its `-Refresh` timers, state watchers and shortcuts are set up on
+  each visit and dropped when the next page registers, so nothing ticks for a page you have left and a revisit
+  does not add a second set (before 1.5.2 they accumulated for the life of the app). `New-UICanvasState` seeds
+  only keys that do not exist yet, so state another page set, or an earlier visit set, survives the rebuild.
+  The gate runspace persists for the life of the app, so a `$global:` set in one action is visible to the next
+  — but never to your authoring script, and never to an async block.
 - Layout choice per page: `Dock` for an app shell or anything with one big grid/console (only the
   **literal last** child fills; earlier children need `-Properties @{ Dock = 'Top' }` or they dock left),
   `VStack` for a scrolling document (grids and consoles in it need an explicit `-Height`), `Grid` with `-ColumnWidths '3*,*'` for proportional dashboards, `Canvas` only for

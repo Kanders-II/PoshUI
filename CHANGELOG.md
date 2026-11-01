@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PoshUI.<pid>.log` beside it and says why on its first line. Log rotation at 10 MB waits for a start that
   finds the file free rather than failing part-way while another copy writes it. An app's own output log
   (`<Name>.log`) and the crash log are appended shared the same way.
+- **A page's refresh hooks ticked several times a second and starved each other; a bound grid came back empty
+  on a revisit.** Controls nested in a page registered once per nesting level, so a `-Refresh 1` label three
+  levels down ran on four timers, every visit added another set that never stopped, and a tick that found the
+  runspace busy was dropped - so the hook with the most work lost nearly every round (one app's run history took
+  10+ seconds to fill, and stayed at "No data" after leaving and returning, because `New-UICanvasState` reset
+  its rows on each visit). Each control now registers once; a page's timers, state watchers and shortcuts are
+  dropped when the next page registers; a tick waits for the runspace (one in progress and one waiting per
+  hook) instead of being skipped; and `New-UICanvasState` seeds only keys that do not exist yet. `--debug` logs
+  each hook's run and its cost.
 
 ---
 
