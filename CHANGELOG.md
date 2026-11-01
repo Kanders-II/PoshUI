@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.2] - Unreleased
+
+### Fixed
+- **A second copy of an app failed to start while the first was running.** The engine opened its log
+  (`PoshUI.log`, `CommandLog.txt` and the debug logs) without sharing, so a second process in the same log
+  folder stopped at "Application startup error: The process cannot access the file ... because it is being
+  used by another process". That blocked double-clicking a shortcut twice, a restart that keeps the old window
+  up until the new one shows, and two apps sharing a `LogDirectory`. The log files are now opened shared and
+  every line is appended at the file's current end under a cross-process lock, so any number of copies write
+  the same file without losing or overwriting each other's lines. The line format is unchanged. A file that is
+  genuinely locked (an editor, a backup agent) no longer stops the start either: that run logs to
+  `PoshUI.<pid>.log` beside it and says why on its first line. Log rotation at 10 MB waits for a start that
+  finds the file free rather than failing part-way while another copy writes it. An app's own output log
+  (`<Name>.log`) and the crash log are appended shared the same way.
+
+---
+
 ## [1.5.1] - 2026-10-17
 
 An example-and-fixes release: **Launchpad**, an example app laid out as a project, plus fixes for data grids,

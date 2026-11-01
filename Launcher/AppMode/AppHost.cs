@@ -129,7 +129,7 @@ namespace Launcher.AppMode
                 }
                 if (_logFile != null)
                 {
-                    try { File.AppendAllText(_logFile, "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + line + Environment.NewLine, new UTF8Encoding(false)); }
+                    try { LoggingService.AppendShared(_logFile, "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + line + Environment.NewLine); }
                     catch { }
                 }
             }

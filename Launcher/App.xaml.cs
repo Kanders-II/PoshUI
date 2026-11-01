@@ -115,7 +115,7 @@ namespace Launcher
             var ex = e.ExceptionObject as Exception;
             LoggingService.Fatal("Unhandled exception", ex);
             try {
-                File.AppendAllText(Path.Combine(LoggingService.LogFolder, "GlobalUnhandledException.log"), $"[AppDomain] {DateTime.Now}: {ex?.ToString() ?? e.ExceptionObject.ToString()}\n");
+                LoggingService.AppendShared(Path.Combine(LoggingService.LogFolder, "GlobalUnhandledException.log"), $"[AppDomain] {DateTime.Now}: {ex?.ToString() ?? e.ExceptionObject.ToString()}\n");
             } catch {}
         }
 
@@ -123,7 +123,7 @@ namespace Launcher
         {
             LoggingService.Fatal("Dispatcher unhandled exception", e.Exception);
             try {
-                File.AppendAllText(Path.Combine(LoggingService.LogFolder, "GlobalUnhandledException.log"), $"[Dispatcher] {DateTime.Now}: {e.Exception}\n");
+                LoggingService.AppendShared(Path.Combine(LoggingService.LogFolder, "GlobalUnhandledException.log"), $"[Dispatcher] {DateTime.Now}: {e.Exception}\n");
             } catch {}
             MessageBox.Show($"A fatal error occurred:\n{e.Exception}", "Unhandled Exception", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
