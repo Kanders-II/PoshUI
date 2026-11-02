@@ -287,9 +287,12 @@ sequences**. For a real timeline, put a WPF `Storyboard` inside `Add-UICanvasXam
 - `RepeatBehavior="Forever"` needs an explicit `Duration` on the `Storyboard` to have a cycle length.
 - `StrokeDashArray` is in **multiples of `StrokeThickness`**, not pixels — it drives draw-on, progress rings and
   marching-ants borders.
-- **`-Refresh` fires once immediately at registration**, which makes a hidden refreshing label a page-load hook;
-  pair it with `Start-UICanvasAsync { Start-Sleep -Milliseconds N; Show-UICanvasPage '<title>' }` for
-  millisecond-precision sequencing (`-Refresh` itself is integer seconds).
+- **`-Refresh` fires once immediately at registration**, which makes a hidden refreshing label a page-load hook.
+  If the runspace is busy at that moment (the page was shown from an action that is still running), that first
+  evaluation waits its turn instead of being skipped. Pair it with
+  `Start-UICanvasAsync { Start-Sleep -Milliseconds N; Show-UICanvasPage '<title>' }` for
+  millisecond-precision sequencing (`-Refresh` itself is integer seconds). The timer belongs to the page and
+  stops when the page is left.
 - An island's storyboards are yours: nothing in the engine turns them off, so if reduced motion matters, gate
   island motion yourself.
 

@@ -318,9 +318,13 @@ content, auto-advance a page — you need a hook. There is one, and it is not do
 
 ### `-Refresh` is a page-load hook
 
-`CanvasBridge.StartRefresh` starts the `DispatcherTimer` **and then calls the tick once immediately**, so
-the very first evaluation happens at control registration. A hidden refreshing label is therefore a load
-hook. Use an interval you never intend to fire again:
+`CanvasBridge.StartRefresh` starts the `DispatcherTimer` **and then evaluates once immediately**, so
+the very first evaluation happens at control registration. That first evaluation **waits for the runspace**
+when an action holds it (a page shown with `Show-UICanvasPage` from a click registers while the click is still
+running), so the hook runs as soon as the action returns. Periodic ticks wait their turn the same way, one in
+progress and one waiting per control, so a slow action cannot pile up ticks behind it. The timers belong to the
+page: leaving the page stops them, and a return visit registers fresh ones with another immediate evaluation.
+A hidden refreshing label is therefore a load hook. Use an interval you never intend to fire again:
 
 ```powershell
 Add-UICanvasLabel -Name kick -Visible $false -Refresh 3600 -Label {

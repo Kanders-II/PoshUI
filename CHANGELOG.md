@@ -27,9 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runspace busy was dropped - so the hook with the most work lost nearly every round (one app's run history took
   10+ seconds to fill, and stayed at "No data" after leaving and returning, because `New-UICanvasState` reset
   its rows on each visit). Each control now registers once; a page's timers, state watchers and shortcuts are
-  dropped when the next page registers; a tick waits for the runspace (one in progress and one waiting per
-  hook) instead of being skipped; and `New-UICanvasState` seeds only keys that do not exist yet. `--debug` logs
-  each hook's run and its cost.
+  dropped when the next page registers, and its timers pause while its view is off screen and resume with a
+  fresh evaluation when it is back; a secondary window's timers, watchers and shortcuts go when it closes; a
+  tick waits for the runspace (one in progress and one waiting per hook) instead of being skipped, so a page
+  shown from a button action gets its first values as soon as the action returns; and `New-UICanvasState`
+  seeds only keys that do not exist yet. `--debug` logs each hook's run and its cost.
 
 ---
 

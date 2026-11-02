@@ -2,6 +2,32 @@
 
 All notable changes to the PoshUI project are documented here.
 
+## [1.5.2] - Unreleased
+
+### Fixed
+- **A second copy of an app failed to start while the first was running.** The engine opened its log
+  (`PoshUI.log`, `CommandLog.txt` and the debug logs) without sharing, so a second process in the same log
+  folder stopped at "Application startup error: The process cannot access the file ... because it is being
+  used by another process". That blocked double-clicking a shortcut twice, a restart that keeps the old window
+  up until the new one shows, and two apps sharing a `LogDirectory`. The log files are now opened shared and
+  every line is appended at the file's current end under a cross-process lock, so any number of copies write
+  the same file without losing or overwriting each other's lines. The line format is unchanged. A file that is
+  genuinely locked (an editor, a backup agent) no longer stops the start either: that run logs to
+  `PoshUI.<pid>.log` beside it and says why on its first line. Log rotation at 10 MB waits for a start that
+  finds the file free rather than failing part-way while another copy writes it. An app's own output log
+  (`<Name>.log`) and the crash log are appended shared the same way.
+- **A page's refresh hooks ticked several times a second and starved each other; a bound grid came back empty
+  on a revisit.** Controls nested in a page registered once per nesting level, so a `-Refresh 1` label three
+  levels down ran on four timers, every visit added another set that never stopped, and a tick that found the
+  runspace busy was dropped - so the hook with the most work lost nearly every round (one app's run history took
+  10+ seconds to fill, and stayed at "No data" after leaving and returning, because `New-UICanvasState` reset
+  its rows on each visit). Each control now registers once; a page's timers, state watchers and shortcuts are
+  dropped when the next page registers, and its timers pause while its view is off screen and resume with a
+  fresh evaluation when it is back; a secondary window's timers, watchers and shortcuts go when it closes; a
+  tick waits for the runspace (one in progress and one waiting per hook) instead of being skipped, so a page
+  shown from a button action gets its first values as soon as the action returns; and `New-UICanvasState`
+  seeds only keys that do not exist yet. `--debug` logs each hook's run and its cost.
+
 ## [1.5.1] - 2026-10-17
 
 An example-and-fixes release: **Launchpad**, an example app laid out as a project, plus fixes for data grids,

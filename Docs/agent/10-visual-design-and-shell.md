@@ -356,7 +356,8 @@ A splash is a page with one full-size island and a storyboard that starts on `Lo
 that navigates away when the sequence ends:
 
 - A hidden label with `-Refresh` evaluates its scriptblock **once immediately** at registration — that is the
-  page-load hook. Its interval (3600 s) is never meant to fire.
+  page-load hook. If an action still holds the runspace (the page was shown from a click), that first evaluation
+  waits its turn rather than being skipped. Its interval (3600 s) is never meant to fire.
 - From the hook, `Start-UICanvasAsync { Start-Sleep -Milliseconds N; Show-UICanvasPage 'Overview' }` gives
   millisecond timing without blocking the UI.
 - Guard with `$__PoshUICanvasBridge`: `-Refresh` blocks are also evaluated once in the authoring script,

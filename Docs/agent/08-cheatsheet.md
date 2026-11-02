@@ -177,9 +177,11 @@ For a real timeline use a WPF `Storyboard` inside `Add-UICanvasXaml`:
   `OpacityMask.StartPoint`/`EndPoint` (**`PointAnimation`**) · `Clip.RadiusX`/`RadiusY` · `StrokeDashOffset`.
 - `RenderTransformOrigin="0.5,0.5"` or it scales about the top-left. · `StrokeDashArray` is in **multiples of
   `StrokeThickness`**. · `TextElement.FontFamily` on a panel, not `FontFamily`. · one `Effect` per element (nest).
-- Page-load hook: **`-Refresh` fires once at registration.** Pair with
+- Page-load hook: **`-Refresh` fires once at registration** (waiting its turn when the action that showed the
+  page still holds the runspace). Pair with
   `Start-UICanvasAsync { Start-Sleep -Milliseconds N; Show-UICanvasPage '<title>' }` for ms-precision sequencing.
 
 ## Reminders
-- UTF-8 **with BOM** for non-ASCII. · `-Refresh` = seconds, **and fires once at registration**. · alias `$Name`
+- UTF-8 **with BOM** for non-ASCII. · `-Refresh` = seconds, **fires once at registration** (waiting for a busy
+  runspace), and its timer stops when the page is left. · alias `$Name`
   before `-Children`. · authoring vs runtime cmdlets. · run with WinPS 5.1. · log: `PoshUI\bin\logs\PoshUI.log`.

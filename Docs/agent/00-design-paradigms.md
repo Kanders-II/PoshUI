@@ -232,7 +232,7 @@ without stopping to ask. Offer a dry run where it is cheap.
 | Runs as the launching user | Detect elevation; gate write actions; offer an elevated relaunch. Never fail mid-action. |
 | Windows PowerShell 5.1 runtime | PS7-only modules won't load in the runspace. Shell out to `pwsh.exe` for those. |
 | The gate is serialized | Anything slow goes to async, a ScriptCard, or an `-Engine` workflow. |
-| Registrations accumulate across page visits | Throttle tickers, register shortcuts once, prefer `-OnChange` over watchers. |
+| A page's hooks live only while it shows | `-Refresh` timers, watchers and shortcuts are dropped when the page is left and set up again on a revisit; keep anything that must outlive the page in `$global:` or state. |
 | Single-user Windows desktop app | Not a web app or service; no incoming webhooks. Reach other machines through remoting and APIs. |
 
 ---

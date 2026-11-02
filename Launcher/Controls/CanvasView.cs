@@ -21,6 +21,10 @@ namespace Launcher.Controls
         private readonly Canvas _surface = new Canvas();
         private readonly ScrollViewer _scroller;
         private CanvasViewModel _builtVm;
+        // The bridge's timer scope for the page this view built, so the page's -Refresh timers pause while the
+        // view is off screen and resume (with a fresh evaluation) when it is shown again.
+        private CanvasBridge _bridge;
+        private object _pageScope;
 
         public CanvasView()
         {
@@ -34,7 +38,8 @@ namespace Launcher.Controls
             HorizontalAlignment = HorizontalAlignment.Stretch;
             VerticalAlignment = VerticalAlignment.Stretch;
             DataContextChanged += (s, e) => Rebuild();
-            Loaded += (s, e) => { Rebuild(); FitWindow(); WireShortcuts(); };
+            Loaded += (s, e) => { Rebuild(); FitWindow(); WireShortcuts(); if (_bridge != null) _bridge.ResumePage(_pageScope); };
+            Unloaded += (s, e) => { if (_bridge != null) _bridge.PausePage(_pageScope); };
         }
 
         private bool _shortcutsWired;
@@ -59,6 +64,7 @@ namespace Launcher.Controls
             _builtVm = vm;
 
             var bridge = vm.Bridge;
+            _bridge = bridge;
             Action<string, string> onEvent = bridge != null ? (Action<string, string>)((n, ev) => bridge.RunEvent(n, ev)) : null;
 
             if (vm.IsLayoutRoot)
@@ -124,7 +130,7 @@ namespace Launcher.Controls
             {
                 Content = WrapScroll(root);
             }
-            if (bridge != null) bridge.RegisterPage(new[] { cc });
+            if (bridge != null) _pageScope = bridge.RegisterPage(new[] { cc });
         }
 
         private static ScrollViewer WrapScroll(FrameworkElement content)
@@ -159,7 +165,7 @@ namespace Launcher.Controls
                 }
                 catch { /* one bad control shouldn't break the page */ }
             }
-            if (bridge != null) bridge.RegisterPage(roots);
+            if (bridge != null) _pageScope = bridge.RegisterPage(roots);
             _surface.Width = w;
             _surface.Height = h;
         }

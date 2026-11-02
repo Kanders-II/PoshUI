@@ -64,7 +64,9 @@ the motion you want is more than `Stagger`, `HoverScale` and `Set-UICanvasAnimat
 
 6. **`-Refresh` is in *seconds*, and it fires once immediately.** `-Refresh 2` re-evaluates the control's
    scriptblock `-Label`/`-Value` every 2 seconds — **and evaluates it once at registration**, before the
-   first interval elapses. That immediate tick is the closest thing Canvas has to a page-load hook; see
+   first interval elapses. If the runspace is busy then (the page was shown from an action), that first
+   evaluation waits its turn instead of being skipped. That immediate tick is the closest thing Canvas has to a
+   page-load hook; see
    [16](16-animation-and-motion.md) §7 for using it to sequence work at page entry.
 
 7. **Reference controls by `-Name`.** Give any control you'll read or update a `-Name`, then address it with

@@ -76,12 +76,25 @@ namespace Launcher.Controls
         // Values survive page navigation (controls are rebuilt per page); restored on Register, captured on leave.
         private readonly Dictionary<string, object> _values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
-        private readonly List<DispatcherTimer> _timers = new List<DispatcherTimer>();
-        // The current page's refresh/clock timers and control roots: dropped when the next page registers (see
-        // RegisterPage). Timers started while _timerSink points here belong to the page; otherwise to _timers.
-        private readonly List<DispatcherTimer> _pageTimers = new List<DispatcherTimer>();
-        private readonly List<CanvasControl> _pageRoots = new List<CanvasControl>();
-        private List<DispatcherTimer> _timerSink;
+        private readonly List<DispatcherTimer> _timers = new List<DispatcherTimer>();   // bridge-wide (probe, toasts)
+
+        /// <summary>The refresh/clock timers of one page visit or one secondary window, with the control roots they
+        /// belong to. A page's scope is stopped and released when the next page registers (<see cref="RegisterPage"/>),
+        /// paused while its view is off screen and resumed, with one immediate evaluation per hook, when it comes
+        /// back; a window's scope stops when the window closes.</summary>
+        private sealed class TimerScope
+        {
+            internal readonly List<DispatcherTimer> Timers = new List<DispatcherTimer>();
+            internal readonly List<Action> Kicks = new List<Action>();   // immediate evaluations, run on resume
+            internal readonly List<CanvasControl> Roots = new List<CanvasControl>();
+            internal bool Paused;
+            internal void Stop() { foreach (var t in Timers) { try { t.Stop(); } catch { } } }
+            internal void Start() { foreach (var t in Timers) { try { t.Start(); } catch { } } }
+            internal void Clear() { Stop(); Timers.Clear(); Kicks.Clear(); Roots.Clear(); }
+        }
+        private TimerScope _sink;         // where StartRefresh/StartClock put their timers right now (null: _timers)
+        private TimerScope _page;         // the page on screen (or the last one built)
+        private readonly List<TimerScope> _windowScopes = new List<TimerScope>();
         private readonly List<Window> _windows = new List<Window>();   // open secondary windows (Show/Close-UICanvasWindow)
         private readonly List<Tuple<System.Windows.Input.Key, System.Windows.Input.ModifierKeys, string>> _shortcuts = new List<Tuple<System.Windows.Input.Key, System.Windows.Input.ModifierKeys, string>>();
         // ── Reactive state ───────────────────────────────────────────────────────────
@@ -467,7 +480,14 @@ $InformationPreference = 'Continue'
             _ui.Disabled = true;
 
             try { foreach (var t in _timers) t.Stop(); _timers.Clear(); } catch { }
-            try { foreach (var t in _pageTimers) t.Stop(); _pageTimers.Clear(); } catch { }
+            try
+            {
+                if (_page != null) _page.Clear();
+                foreach (var ws in _windowScopes) ws.Clear();
+                _windowScopes.Clear();
+                _sink = null;
+            }
+            catch { }
 
             // Secondary canvas windows keep the app alive under the default
             // ShutdownMode.OnLastWindowClose, so close them explicitly.
@@ -1081,7 +1101,15 @@ $InformationPreference = 'Continue'
                 CanvasControl cc;
                 try { cc = CanvasControlFactory.Build(root, (n, ev) => RunEvent(n, ev)); }
                 catch (Exception ex) { Diag("Show-UICanvasWindow build failed: " + ex.Message); return; }
-                Register(cc);   // the whole subtree: Register recurses into children
+                // The window's refresh timers get their own scope: they run while it is open, whatever page is
+                // behind it, and stop when it closes (they used to live on until the app did).
+                var windowScope = new TimerScope();
+                windowScope.Roots.Add(cc);
+                _windowScopes.Add(windowScope);
+                var pageSink = _sink;
+                _sink = windowScope;
+                try { Register(cc); }   // the whole subtree: Register recurses into children
+                finally { _sink = pageSink; }
 
                 bool noScroll = Truthy(PropStr(tmpl, "NoScroll"));
                 object body;
@@ -1138,7 +1166,14 @@ $InformationPreference = 'Continue'
                 }
 
                 _windows.Add(win);
-                win.Closed += (s, e) => { _windows.Remove(win); UnregisterTree(cc); };
+                win.Closed += (s, e) =>
+                {
+                    _windows.Remove(win);
+                    UnregisterTree(cc);
+                    ReleaseTree(cc);        // its bindings, watchers and shortcuts go with it
+                    windowScope.Clear();    // and its refresh/clock timers
+                    _windowScopes.Remove(windowScope);
+                };
                 // A modal is SCHEDULED, not shown inline. ShowDialog() blocks until the window closes, and this runs
                 // inside the synchronous Invoke that the calling action is waiting on - so the action would hold the
                 // runspace gate for the modal's whole lifetime, and every button INSIDE the modal (Close-UICanvasWindow
@@ -1266,25 +1301,60 @@ $InformationPreference = 'Continue'
         /// state watchers, keyboard shortcuts - is released from the previous visit first. Without that every
         /// visit added another set: a -Refresh 1 label was soon ticking several times a second, each tick racing
         /// the others for the runspace, and a state watcher ran its action once per visit so far. Control names
-        /// stay addressable as before, so a value set on a control of a page not shown is not refused.</summary>
-        public void RegisterPage(IEnumerable<CanvasControl> roots)
+        /// stay addressable as before, so a value set on a control of a page not shown is not refused.
+        /// Returns a token for <see cref="PausePage"/> / <see cref="ResumePage"/>. UI thread.</summary>
+        public object RegisterPage(IEnumerable<CanvasControl> roots)
         {
-            if (roots == null) return;
-            foreach (var t in _pageTimers) { try { t.Stop(); } catch { } }
-            _pageTimers.Clear();
-            foreach (var old in _pageRoots) ReleaseTree(old);
-            _pageRoots.Clear();
-            _timerSink = _pageTimers;
+            if (roots == null) return null;
+            var prev = _page;
+            if (prev != null)
+            {
+                foreach (var old in prev.Roots) ReleaseTree(old);
+                if (prev.Timers.Count > 0)
+                    LoggingService.Trace("Page left: stopped " + prev.Timers.Count + " timer(s)", component: "CanvasBridge");
+                prev.Clear();
+            }
+            var page = new TimerScope();
+            _page = page;
+            var prevSink = _sink;
+            _sink = page;
             try
             {
                 foreach (var cc in roots)
                 {
                     if (cc == null) continue;
-                    _pageRoots.Add(cc);
+                    page.Roots.Add(cc);
                     Register(cc);   // registers the whole subtree
                 }
             }
-            finally { _timerSink = null; }
+            finally { _sink = prevSink; }
+            return page;
+        }
+
+        /// <summary>The page's view left the visual tree while another kind of page shows: its timers stop until
+        /// <see cref="ResumePage"/>. A token that is not the current page is ignored, so a view torn down after its
+        /// successor was built cannot pause the successor. UI thread.</summary>
+        public void PausePage(object token)
+        {
+            var sc = token as TimerScope;
+            if (sc == null || !ReferenceEquals(sc, _page) || sc.Paused) return;
+            sc.Paused = true;
+            sc.Stop();
+            if (sc.Timers.Count > 0)
+                LoggingService.Trace("Page off screen: paused " + sc.Timers.Count + " timer(s)", component: "CanvasBridge");
+        }
+
+        /// <summary>The page's view is back on screen: its timers restart and every refreshing control is evaluated
+        /// once right away, so the page shows current values instead of what it had when it was hidden. UI thread.</summary>
+        public void ResumePage(object token)
+        {
+            var sc = token as TimerScope;
+            if (sc == null || !ReferenceEquals(sc, _page) || !sc.Paused || _disposed) return;
+            sc.Paused = false;
+            sc.Start();
+            if (sc.Timers.Count > 0)
+                LoggingService.Trace("Page back on screen: resumed " + sc.Timers.Count + " timer(s)", component: "CanvasBridge");
+            foreach (var kick in sc.Kicks.ToArray()) { try { kick(); } catch { } }
         }
 
         /// <summary>Drops a control tree's bindings, watchers and shortcuts (what RegisterPage releases between visits).</summary>
@@ -1835,7 +1905,7 @@ $InformationPreference = 'Continue'
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(interval) };
             timer.Tick += (s, e) => tick();
             timer.Start();
-            (_timerSink ?? _timers).Add(timer);
+            if (_sink != null) { _sink.Timers.Add(timer); _sink.Kicks.Add(tick); } else _timers.Add(timer);
             // Evaluate once immediately: without this, a freshly-navigated-to page shows the control's
             // static placeholder text (e.g. "-") for the full RefreshInterval before the first tick fires,
             // which reads as a multi-second lag (Target Node / Review summary going stale-then-populating).
@@ -1872,7 +1942,7 @@ $InformationPreference = 'Continue'
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             timer.Tick += (s, e) => tick();
             timer.Start();
-            (_timerSink ?? _timers).Add(timer);
+            if (_sink != null) { _sink.Timers.Add(timer); _sink.Kicks.Add(tick); } else _timers.Add(timer);
             tick();
         }
 
