@@ -334,7 +334,7 @@ function Add-UICanvasWorkflow {
         if ($AutoStart) { $hp.AutoStart = $true }
         if ($LockNavigation -or $LockOnStart) { $hp.LockNavigation = $true }
         # Host Name = the workflow name so the engine derives the card control names (<name>_stat{i}, <name>_gauge, ...).
-        _FwdCanvas -Type 'Workflow' -Bound @{ Name = $wfName; Visible = $false } -Props $hp
+        Add-UICanvasControlInternal -Type 'Workflow' -Bound @{ Name = $wfName; Visible = $false } -Props $hp
         # Run button with NO action — the engine wires its Click (suppressed by -NoStartButton / when -AutoStart).
         if (-not $NoStartButton) {
             Add-UICanvasButton $StartLabel -Name "${wfName}_run" -Icon $StartIcon -Style Accent -Properties @{ HAlign = 'Left'; Margin = '0,10,0,0' }
