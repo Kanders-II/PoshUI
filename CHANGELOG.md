@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.5.2] - Unreleased
+## [1.5.2] - 2026-11-03
 
 ### Changed
 - **Building a page is about twice as fast.** Every `Add-UICanvas*` cmdlet went through several helper calls,
