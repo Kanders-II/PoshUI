@@ -349,16 +349,17 @@ Start-UICanvasAsync {
 title / index / `next` and ignores the nav chrome. **Navigate by title**: it is index-agnostic, so inserting
 a page at position 0 later cannot break it.
 
-### It fires on re-entry too, but it can be skipped when the runspace is busy
+### It fires on re-entry too, and it waits for a busy runspace
 
 Navigating to a page builds a **new** `CanvasViewModel` and re-registers its controls, so the hook fires on
 every entry, including navigating *back*. Measured: a two-page ping-pong driven purely by load hooks bounces
 continuously, about every 1.26s, for as long as you leave it running.
 
-The one caveat is that the immediate tick opens with `if (!_gate.Wait(0)) return;` — it is **skipped when the
-runspace is busy**. In a quiet app that never bites, but if something long-running may hold the gate when the
-page opens, the tick is silently lost. Where that matters, arm from the navigating control's own action
-instead, which is not subject to the check:
+Since 1.5.2 the immediate tick **waits for the runspace** when an action holds it, so a page shown from a
+click gets its hook as soon as the click returns. Engines before 1.5.2 skipped that tick when the runspace was
+busy (`_gate.Wait(0)`), and the page silently missed its hook. If your app must run on an older engine and
+something long-running may hold the gate when the page opens, arm from the navigating control's own action
+instead, which never had that check:
 
 ```powershell
 Add-UICanvasButton 'Replay intro' -Action {
