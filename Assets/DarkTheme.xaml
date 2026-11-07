@@ -54,6 +54,57 @@
     <!-- Disabled input background for dark theme -->
     <SolidColorBrush x:Key="TextBoxDisabledBackgroundBrush" Color="#0DFFFFFF"/>
 
+    <!-- ═══ PARITY WITH Fluent.xaml ═══
+         Every key the light theme declares exists here too, so a style, an island or a script that names either
+         file's keys resolves in both themes. Primary follows the accent; the greys are a palette and stay the same;
+         the semantic colours are the brighter variants that read on a dark surface; shadows sit deeper. -->
+    <Color x:Key="PrimaryColor">#0078D4</Color>
+    <Color x:Key="PrimaryDarkColor">#005A9E</Color>
+    <Color x:Key="PrimaryDarkerColor">#004578</Color>
+    <Color x:Key="PrimaryLightColor">#4A9EE0</Color>
+    <Color x:Key="SuccessColor">#22C55E</Color>
+    <Color x:Key="WarningColor">#FBBF24</Color>
+    <Color x:Key="ErrorColor">#F87171</Color>
+    <Color x:Key="InfoColor">#60A5FA</Color>
+    <Color x:Key="Gray900">#0E1629</Color>
+    <Color x:Key="Gray800">#1F2937</Color>
+    <Color x:Key="Gray700">#334155</Color>
+    <Color x:Key="Gray600">#475569</Color>
+    <Color x:Key="Gray500">#64748B</Color>
+    <Color x:Key="Gray400">#94A3B8</Color>
+    <Color x:Key="Gray300">#CBD5E1</Color>
+    <Color x:Key="Gray200">#E2E8F0</Color>
+    <Color x:Key="Gray100">#F1F5F9</Color>
+    <Color x:Key="Gray50">#F8FAFC</Color>
+    <system:Double x:Key="SpacingXs">4</system:Double>
+    <system:Double x:Key="SpacingSm">8</system:Double>
+    <system:Double x:Key="SpacingMd">16</system:Double>
+    <system:Double x:Key="SpacingLg">24</system:Double>
+    <system:Double x:Key="SpacingXl">32</system:Double>
+    <system:Double x:Key="Spacing2Xl">48</system:Double>
+    <system:Double x:Key="FontSizeCaption">11</system:Double>
+    <system:Double x:Key="FontSizeTitle">24</system:Double>
+    <SolidColorBrush x:Key="SystemAccentColorBrush" Color="{StaticResource PrimaryColor}"/>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}"/>
+    <SolidColorBrush x:Key="PrimaryDarkBrush" Color="{StaticResource PrimaryDarkColor}"/>
+    <SolidColorBrush x:Key="PrimaryDarkerBrush" Color="{StaticResource PrimaryDarkerColor}"/>
+    <SolidColorBrush x:Key="PrimaryLightBrush" Color="{StaticResource PrimaryLightColor}"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}"/>
+    <SolidColorBrush x:Key="BorderLightBrush" Color="#FF333333"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="#FF333333"/>
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Gray400}"/>
+    <SolidColorBrush x:Key="DisabledForegroundBrush" Color="{StaticResource Gray500}"/>
+    <SolidColorBrush x:Key="TextBoxFocusBorderBrush" Color="{StaticResource PrimaryColor}"/>
+    <DropShadowEffect x:Key="ShadowDepth1" Color="#60000000" Direction="270" ShadowDepth="1" BlurRadius="6" Opacity="0.4"/>
+    <DropShadowEffect x:Key="ShadowDepth2" Color="#70000000" Direction="270" ShadowDepth="2" BlurRadius="10" Opacity="0.45"/>
+    <DropShadowEffect x:Key="ShadowDepth3" Color="#80000000" Direction="270" ShadowDepth="4" BlurRadius="16" Opacity="0.5"/>
+    <DropShadowEffect x:Key="ShadowDepth4" Color="#90000000" Direction="270" ShadowDepth="8" BlurRadius="24" Opacity="0.55"/>
+    <DropShadowEffect x:Key="AccentGlow" Color="{StaticResource PrimaryColor}" Direction="270" ShadowDepth="0" BlurRadius="12" Opacity="0.5"/>
+    <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+
     <!-- Control Styles -->
     <Style TargetType="Window">
         <Setter Property="Background" Value="{StaticResource BackgroundBrush}"/>

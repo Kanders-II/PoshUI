@@ -157,6 +157,15 @@
                       BlurRadius="12" 
                       Opacity="0.4"/>
     
+    <!-- ═══ PARITY WITH DarkTheme.xaml ═══
+         The four colours and two brushes the dark theme declares under its own names, so the same markup resolves in both. -->
+    <Color x:Key="BackgroundColor">#FFFFFFFF</Color>
+    <Color x:Key="ForegroundColor">#FF0E1629</Color>
+    <Color x:Key="AccentColor">#FF0078D4</Color>
+    <Color x:Key="BorderColor">#FFCBD5E1</Color>
+    <SolidColorBrush x:Key="ForegroundBrush" Color="{StaticResource ForegroundColor}"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
+
     <!-- ═══ CONVERTERS ═══ -->
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
     

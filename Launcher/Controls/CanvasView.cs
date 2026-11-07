@@ -97,7 +97,13 @@ namespace Launcher.Controls
             var pageContainer = new UIControlJson { Type = "Panel", Children = vm.Controls, Properties = props };
             CanvasControl cc;
             try { cc = CanvasControlFactory.Build(pageContainer, onEvent); }
-            catch { return; }
+            catch (Exception ex)
+            {
+                // The page's own layout failed (a child's failure is caught inside the factory): log it and show it.
+                Launcher.Services.LoggingService.Error("Page (" + (vm.PageLayout ?? "") + ") failed to build: " + ex.GetBaseException().Message, ex, component: "CanvasView");
+                Content = CanvasControlFactory.BuildFailure(pageContainer, ex);
+                return;
+            }
 
             // Report -Properties keys nothing read. Unrecognised input is otherwise accepted and dropped,
             // which turns an author mistake into a wrong-looking screen with a clean log.
@@ -153,6 +159,7 @@ namespace Launcher.Controls
 
             double w = 400, h = 300;
             var roots = new List<CanvasControl>();
+            var built = new List<UIControlJson>();
             foreach (var c in vm.Controls)
             {
                 try
@@ -160,11 +167,26 @@ namespace Launcher.Controls
                     var cc = CanvasControlFactory.Build(c, onEvent);
                     _surface.Children.Add(cc.Element);
                     roots.Add(cc);
+                    built.Add(c);
                     w = Math.Max(w, c.X + (c.Width > 0 ? c.Width : 200) + 24);
                     h = Math.Max(h, c.Y + (c.Height > 0 ? c.Height : 40) + 24);
                 }
-                catch { /* one bad control shouldn't break the page */ }
+                catch (Exception ex)
+                {
+                    // One bad control must not break the page, and must not vanish without a word either.
+                    Launcher.Services.LoggingService.Error("Control " + CanvasControlFactory.DescribeControl(c) + " failed to build: " + ex.GetBaseException().Message, ex, component: "CanvasView");
+                    var chip = CanvasControlFactory.BuildFailure(c, ex);
+                    Canvas.SetLeft(chip, c.X); Canvas.SetTop(chip, c.Y);
+                    _surface.Children.Add(chip);
+                }
             }
+            // The same unused-property report the layout pages get.
+            try
+            {
+                foreach (var c in built)
+                    CanvasControlFactory.WarnUnreadProperties(c, m => Launcher.Services.LoggingService.Warn(m, component: "CanvasControlFactory"));
+            }
+            catch { }
             if (bridge != null) _pageScope = bridge.RegisterPage(roots);
             _surface.Width = w;
             _surface.Height = h;

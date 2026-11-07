@@ -44,10 +44,14 @@ function Show-PoshUICanvas {
         $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) 'PoshUI'
         [void][System.IO.Directory]::CreateDirectory($tempDir)
         $jsonPath = Join-Path $tempDir ("canvas_{0}.json" -f ([guid]::NewGuid().ToString('N')))
-        $ui | ConvertTo-Json -Depth 32 | Set-Content -Path $jsonPath -Encoding UTF8
+        # Written the one way every host agrees on: UTF-8 without a BOM (Set-Content -Encoding UTF8 writes one under Windows PowerShell).
+        [System.IO.File]::WriteAllText($jsonPath, ($ui | ConvertTo-Json -Depth 32), (New-Object System.Text.UTF8Encoding $false))
         if ($NoWait) {
             Write-Warning 'Show-PoshUICanvas -NoWait is not available when the app runs from its launcher; showing and waiting instead.'
         }
+        # In app mode the engine IS this process: its working folder follows the script's current location, so a
+        # relative -Path on a control resolves where the author stands.
+        try { [System.Environment]::CurrentDirectory = $PWD.ProviderPath } catch { }
         try { $appHost.ShowCanvas($jsonPath) }
         catch { Remove-Item $jsonPath -Force -ErrorAction SilentlyContinue; throw }
         return (Read-UICanvasResult -JsonPath $jsonPath)
@@ -75,13 +79,15 @@ function Show-PoshUICanvas {
     catch { }   # housekeeping must never stop the app from launching
 
     $jsonPath = Join-Path $tempDir ("canvas_{0}.json" -f ([guid]::NewGuid().ToString('N')))
-    $ui | ConvertTo-Json -Depth 32 | Set-Content -Path $jsonPath -Encoding UTF8
+    [System.IO.File]::WriteAllText($jsonPath, ($ui | ConvertTo-Json -Depth 32), (New-Object System.Text.UTF8Encoding $false))   # UTF-8, no BOM, on every host
 
     $argList = @("`"$jsonPath`"")
     if ($AppDebug) { $argList += '--debug' }
 
     Write-Verbose "Launching $exe $jsonPath"
-    $proc = Start-Process -FilePath $exe -ArgumentList $argList -PassThru
+    # The engine's working folder is the script's current location, not whatever .NET's was: relative paths in the
+    # definition (an image, a markdown file) resolve where the author expects.
+    $proc = Start-Process -FilePath $exe -ArgumentList $argList -WorkingDirectory $PWD.ProviderPath -PassThru
     # -NoWait hands the caller the process, so the definition must stay on disk - the engine
     # has not necessarily finished reading it yet. Those get collected by the sweep above.
     if ($NoWait) { return $proc }

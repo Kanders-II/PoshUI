@@ -1,4 +1,4 @@
-﻿# Typed canvas control cmdlets (core set). Each is a thin wrapper over Add-UICanvasControlInternal: it folds
+﻿# Typed canvas control cmdlets (core set). Each is a thin wrapper over _AddCanvasControl: it folds
 # its own typed options (FontSize, Style, Placeholder...) into a property bag and hands that plus its
 # $PSBoundParameters to the helper in ONE call - the helper reads Name/Label/Value/X/Y/... straight from the
 # bound set. Label/Value/Choices accept scriptblocks (evaluated there at authoring time); Value/Label +
@@ -44,7 +44,7 @@ function Add-UICanvasControl {
     )
     $bound = @{}
     foreach ($k in $PSBoundParameters.Keys) { if ($k -ne 'Type') { $bound[$k] = $PSBoundParameters[$k] } }
-    Add-UICanvasControlInternal -Type $Type -Bound $bound -Props @{}
+    _AddCanvasControl -Type $Type -Bound $bound -Props @{}
 }
 
 # ── Text ─────────────────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ function Add-UICanvasLabel {
     if ($PSBoundParameters.ContainsKey('Foreground')) { $props.Foreground = $Foreground }
     if ($PSBoundParameters.ContainsKey('Clock'))      { $props.Clock = $Clock }
     if ($PSBoundParameters.ContainsKey('ClockStop'))  { $props.ClockStop = $ClockStop }
-    Add-UICanvasControlInternal -Type 'Label' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Label' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasHyperlink {
@@ -74,7 +74,7 @@ function Add-UICanvasHyperlink {
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('NavigateUri')) { $props.NavigateUri = $NavigateUri }
-    Add-UICanvasControlInternal -Type 'Hyperlink' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Hyperlink' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasBanner {
@@ -87,7 +87,7 @@ function Add-UICanvasBanner {
     $props = @{ Severity = $Severity }
     if ($PSBoundParameters.ContainsKey('Icon'))  { $props.Icon = $Icon }    # leading status icon (glyph or PNG)
     if ($PSBoundParameters.ContainsKey('Image')) { $props.Image = $Image }  # hero illustration on the right
-    Add-UICanvasControlInternal -Type 'Banner' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Banner' -Bound $PSBoundParameters -Props $props
 }
 
 # Application header/toolbar: brand + status pill (left), nav links (centre), action icons (right).
@@ -106,7 +106,7 @@ function Add-UICanvasToolbar {
     $linkMeta = @()
     foreach ($l in $Links) {
         $evt = '__tbl_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-        Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l -replace "'", "''")'") } | Out-Null
+        _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l -replace "'", "''")'") } | Out-Null
         $linkMeta += ([ordered]@{ text = [string]$l; evt = $evt } | ConvertTo-Json -Compress)
     }
     $props.LinksJson = '[' + ($linkMeta -join ',') + ']'
@@ -114,12 +114,12 @@ function Add-UICanvasToolbar {
     $actMeta = @()
     foreach ($a in $Actions) {
         $evt = if ($a.Name) { [string]$a.Name } else { '__tba_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
-        if ($a.Action)   { Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action } | Out-Null }
-        elseif ($a.Page) { Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($a.Page -replace "'", "''")'") } | Out-Null }
+        if ($a.Action)   { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action } | Out-Null }
+        elseif ($a.Page) { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($a.Page -replace "'", "''")'") } | Out-Null }
         $actMeta += ([ordered]@{ icon = [string]$a.Icon; image = [string]$a.Image; tooltip = [string]$a.Tooltip; evt = $evt } | ConvertTo-Json -Compress)
     }
     $props.ActionsJson = '[' + ($actMeta -join ',') + ']'
-    Add-UICanvasControlInternal -Type 'Toolbar' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Toolbar' -Bound $PSBoundParameters -Props $props
 }
 
 # Defines a secondary window template (captured now, shown later). Content is a -Content { Add-UICanvas* } block.
@@ -161,7 +161,7 @@ function New-UICanvasWindow {
     foreach ($p in 'Width', 'Height', 'MinWidth', 'MinHeight', 'Icon', 'X', 'Y', 'TitleBarColor', 'TitleBarText') {
         if ($PSBoundParameters.ContainsKey($p)) { $props[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type 'WindowTemplate' -Bound @{ Name = $Name } -Props $props
+    _AddCanvasControl -Type 'WindowTemplate' -Bound @{ Name = $Name } -Props $props
 }
 
 # Application status/footer bar: muted left text + right-aligned links (string = label, or @{ Text; Action/Page }).
@@ -175,13 +175,13 @@ function Add-UICanvasFooter {
         if ($l -is [string]) { $linkMeta += ([ordered]@{ text = $l; evt = '' } | ConvertTo-Json -Compress) }
         else {
             $evt = ''
-            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action } | Out-Null }
-            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l.Page -replace "'", "''")'") } | Out-Null }
+            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action } | Out-Null }
+            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l.Page -replace "'", "''")'") } | Out-Null }
             $linkMeta += ([ordered]@{ text = [string]$l.Text; evt = $evt } | ConvertTo-Json -Compress)
         }
     }
     $props.LinksJson = '[' + ($linkMeta -join ',') + ']'
-    Add-UICanvasControlInternal -Type 'Footer' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Footer' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Buttons ──────────────────────────────────────────────────────────────────
@@ -207,7 +207,7 @@ function Add-UICanvasButton {
         $PSBoundParameters['Action'] = [scriptblock]::Create("Show-UICanvasPage '$escaped'")
     }
 
-    Add-UICanvasControlInternal -Type 'Button' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Button' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasIcon {
@@ -220,7 +220,7 @@ function Add-UICanvasIcon {
     if ($PSBoundParameters.ContainsKey('Icon'))       { $props.Icon = $Icon }
     if ($PSBoundParameters.ContainsKey('FontSize'))   { $props.FontSize = $FontSize }
     if ($PSBoundParameters.ContainsKey('Foreground')) { $props.Foreground = $Foreground }
-    Add-UICanvasControlInternal -Type 'Icon' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Icon' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasBadge {
@@ -236,7 +236,7 @@ function Add-UICanvasBadge {
     if ($PSBoundParameters.ContainsKey('FontSize'))   { $props.FontSize = $FontSize }
     if ($PSBoundParameters.ContainsKey('Foreground')) { $props.Foreground = $Foreground }
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
-    Add-UICanvasControlInternal -Type 'Badge' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Badge' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Dashboard cards ────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ function Add-UICanvasMetricCard {
     if ($PSBoundParameters.ContainsKey('Foreground')) { $props.Foreground = $Foreground }
     if ($PSBoundParameters.ContainsKey('FontSize'))   { $props.FontSize = $FontSize }
     if ($PSBoundParameters.ContainsKey('Caption'))    { $PSBoundParameters['Label'] = $Caption }  # caption -> Label
-    Add-UICanvasControlInternal -Type 'MetricCard' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'MetricCard' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasStatusCard {
@@ -266,7 +266,7 @@ function Add-UICanvasStatusCard {
     if ($PSBoundParameters.ContainsKey('Items'))      { $props.Items = $Items }        # "Label|State" entries
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
     if ($PSBoundParameters.ContainsKey('Title'))      { $PSBoundParameters['Label'] = $Title }
-    Add-UICanvasControlInternal -Type 'StatusCard' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'StatusCard' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasTableCard {
@@ -279,7 +279,7 @@ function Add-UICanvasTableCard {
     if ($PSBoundParameters.ContainsKey('Rows'))       { $props.Rows = $Rows }           # array of row arrays
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
     if ($PSBoundParameters.ContainsKey('Title'))      { $PSBoundParameters['Label'] = $Title }
-    Add-UICanvasControlInternal -Type 'TableCard' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'TableCard' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasChartCard {
@@ -307,7 +307,7 @@ function Add-UICanvasChartCard {
     if ($PSBoundParameters.ContainsKey('Foreground'))  { $props.Foreground = $Foreground }
     if ($PSBoundParameters.ContainsKey('ChartHeight')) { $props.ChartHeight = $ChartHeight }
     if ($PSBoundParameters.ContainsKey('Title'))       { $PSBoundParameters['Label'] = $Title }
-    Add-UICanvasControlInternal -Type 'ChartCard' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'ChartCard' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Long-tail controls ─────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ function Add-UICanvasRating {
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Max'))      { $props.Max = $Max }
     if ($PSBoundParameters.ContainsKey('FontSize')) { $props.FontSize = $FontSize }
-    Add-UICanvasControlInternal -Type 'Rating' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Rating' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasTimePicker {
@@ -329,7 +329,7 @@ function Add-UICanvasTimePicker {
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('StepMinutes')) { $props.StepMinutes = $StepMinutes }
-    Add-UICanvasControlInternal -Type 'TimePicker' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'TimePicker' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasColorPicker {
@@ -337,7 +337,7 @@ function Add-UICanvasColorPicker {
     param([string]$Name, [string]$Value, [object]$Choices,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'ColorPicker' -Bound $PSBoundParameters -Props @{}    # -Choices = the swatch palette
+    _AddCanvasControl -Type 'ColorPicker' -Bound $PSBoundParameters -Props @{}    # -Choices = the swatch palette
 }
 
 # ── Inputs ───────────────────────────────────────────────────────────────────
@@ -348,7 +348,7 @@ function Add-UICanvasTextBox {
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Placeholder')) { $props.Placeholder = $Placeholder }
-    Add-UICanvasControlInternal -Type 'TextBox' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'TextBox' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasMultiLine {
@@ -358,7 +358,7 @@ function Add-UICanvasMultiLine {
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Placeholder')) { $props.Placeholder = $Placeholder }
-    Add-UICanvasControlInternal -Type 'MultiLine' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'MultiLine' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasPassword {
@@ -368,7 +368,7 @@ function Add-UICanvasPassword {
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Placeholder')) { $props.Placeholder = $Placeholder }
-    Add-UICanvasControlInternal -Type 'Password' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Password' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasNumber {
@@ -379,7 +379,7 @@ function Add-UICanvasNumber {
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Minimum')) { $props.Minimum = $Minimum }
     if ($PSBoundParameters.ContainsKey('Maximum')) { $props.Maximum = $Maximum }
-    Add-UICanvasControlInternal -Type 'Numeric' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Numeric' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasDropdown {
@@ -392,7 +392,7 @@ function Add-UICanvasDropdown {
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}; if ($PSBoundParameters.ContainsKey('ItemIcons')) { $props.ItemIcons = $ItemIcons }
-    Add-UICanvasControlInternal -Type 'Dropdown' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Dropdown' -Bound $PSBoundParameters -Props $props
     if ($PSBoundParameters.ContainsKey('OptionsScript')) { _WireCascade -Name $Name -DependsOn $DependsOn -OptionsScript $OptionsScript }
 }
 
@@ -403,7 +403,7 @@ function Add-UICanvasListBox {
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}; if ($PSBoundParameters.ContainsKey('ItemIcons')) { $props.ItemIcons = $ItemIcons }
-    Add-UICanvasControlInternal -Type 'ListBox' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'ListBox' -Bound $PSBoundParameters -Props $props
     if ($PSBoundParameters.ContainsKey('OptionsScript')) { _WireCascade -Name $Name -DependsOn $DependsOn -OptionsScript $OptionsScript }
 }
 
@@ -415,7 +415,7 @@ function Add-UICanvasRadioGroup {
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Orientation')) { $props.Orientation = $Orientation }
-    Add-UICanvasControlInternal -Type 'RadioGroup' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'RadioGroup' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasCheckbox {
@@ -424,7 +424,7 @@ function Add-UICanvasCheckbox {
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}; if ($PSBoundParameters.ContainsKey('Icon')) { $props.Icon = $Icon }
-    Add-UICanvasControlInternal -Type 'Checkbox' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Checkbox' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasToggle {
@@ -432,7 +432,7 @@ function Add-UICanvasToggle {
     param([string]$Name, [string]$Bind, [object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'Toggle' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'Toggle' -Bound $PSBoundParameters -Props @{}
 }
 
 function Add-UICanvasSlider {
@@ -444,7 +444,7 @@ function Add-UICanvasSlider {
     if ($PSBoundParameters.ContainsKey('Minimum')) { $props.Minimum = $Minimum }
     if ($PSBoundParameters.ContainsKey('Maximum')) { $props.Maximum = $Maximum }
     if ($PSBoundParameters.ContainsKey('Step'))    { $props.Step = $Step }
-    Add-UICanvasControlInternal -Type 'Slider' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Slider' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Status / output ──────────────────────────────────────────────────────────
@@ -463,7 +463,7 @@ function Add-UICanvasProgressBar {
     if ($PSBoundParameters.ContainsKey('Glow'))       { $props.Glow = "$Glow" }
     if ($PSBoundParameters.ContainsKey('GlowRadius')) { $props.GlowRadius = $GlowRadius }
     if ($GlowPulse)                                   { $props.GlowPulse = $true }
-    Add-UICanvasControlInternal -Type 'ProgressBar' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'ProgressBar' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasConsole {
@@ -471,7 +471,7 @@ function Add-UICanvasConsole {
     param([string]$Name, [string]$Bind, [object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'Console' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'Console' -Bound $PSBoundParameters -Props @{}
 }
 
 function Add-UICanvasImage {
@@ -479,7 +479,7 @@ function Add-UICanvasImage {
     param([string]$Name, [Alias('Source')][object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'Image' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'Image' -Bound $PSBoundParameters -Props @{}
 }
 
 # Escape hatch: splice raw WPF XAML into the canvas (for controls the cmdlet set doesn't cover —
@@ -495,13 +495,23 @@ function Add-UICanvasXaml {
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Properties')) { foreach ($k in $Properties.Keys) { $props[$k] = $Properties[$k] } }
     if ($PSBoundParameters.ContainsKey('Markup')) { $props.Markup = $Markup }
-    if ($PSBoundParameters.ContainsKey('Path'))   { $props.Path = $Path }
+    if ($PSBoundParameters.ContainsKey('Path')) {
+        # The engine reads the file from another process, whose working folder is not this script's: a relative
+        # path is resolved here, against the CALLING script's folder (a dot-sourced file's own folder), as written.
+        $p = $Path
+        if ($p -and -not [System.IO.Path]::IsPathRooted($p)) {
+            $caller = $PSCmdlet.MyInvocation.PSCommandPath
+            $base = if ($caller) { Split-Path -Parent $caller } else { $PWD.ProviderPath }
+            $p = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($base, $p))
+        }
+        $props.Path = $p
+    }
     $fwd = @{}
     foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
     if ($PSBoundParameters.ContainsKey('Actions')) { $fwd['XamlActions'] = $Actions }
-    Add-UICanvasControlInternal -Type 'Xaml' -Bound $fwd -Props $props
+    _AddCanvasControl -Type 'Xaml' -Bound $fwd -Props $props
 }
 
 # Data-driven repeater: invokes -Template once per item, emitting its controls into the current container.
@@ -516,7 +526,7 @@ function Add-UICanvasRepeater {
 function Add-UICanvasShortcut {
     [CmdletBinding()]
     param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action)
-    Add-UICanvasControlInternal -Type 'Shortcut' -Bound @{ Action = $Action } -Props @{ Key = $Key }
+    _AddCanvasControl -Type 'Shortcut' -Bound @{ Action = $Action } -Props @{ Key = $Key }
 }
 
 # ── Reactive state ─────────────────────────────────────────────────────────────
@@ -526,14 +536,14 @@ function Add-UICanvasShortcut {
 function New-UICanvasState {
     [CmdletBinding()]
     param([Parameter(Mandatory, Position = 0)][hashtable]$State)
-    Add-UICanvasControlInternal -Type 'StateInit' -Bound @{} -Props @{ StateJson = ($State | ConvertTo-Json -Depth 6 -Compress) }
+    _AddCanvasControl -Type 'StateInit' -Bound @{} -Props @{ StateJson = ($State | ConvertTo-Json -Depth 6 -Compress) }
 }
 
 # Run an action whenever a state key changes (the new value is available via Get-UICanvasState).
 function Watch-UICanvasState {
     [CmdletBinding()]
     param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action)
-    Add-UICanvasControlInternal -Type 'StateWatcher' -Bound @{ Action = $Action } -Props @{ Key = $Key }
+    _AddCanvasControl -Type 'StateWatcher' -Bound @{ Action = $Action } -Props @{ Key = $Key }
 }
 
 # Sortable DataGrid. -Columns names the columns (bound to that property); -Items seeds rows. Populate/refresh
@@ -555,7 +565,7 @@ function Add-UICanvasDataGrid {
     }
     # -BindItems 'key': rows follow a state list — Set-UICanvasState rebuilds the grid (auto add/remove).
     if ($PSBoundParameters.ContainsKey('BindItems')) { $props.BindItems = $BindItems }
-    Add-UICanvasControlInternal -Type 'DataGrid' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'DataGrid' -Bound $PSBoundParameters -Props $props
 }
 
 # TreeView from nested nodes: @{ Text='Sites'; Expanded=$true; Children=@(@{Text='HQ'}, ...) }.
@@ -568,7 +578,7 @@ function Add-UICanvasTreeView {
     if ($PSBoundParameters.ContainsKey('Nodes')) {
         $props.NodesJson = '[' + (($Nodes | ForEach-Object { $_ | ConvertTo-Json -Depth 10 -Compress }) -join ',') + ']'
     }
-    Add-UICanvasControlInternal -Type 'TreeView' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'TreeView' -Bound $PSBoundParameters -Props $props
 }
 
 # Editable, type-to-filter combo (auto-suggest). Value = current text.
@@ -577,7 +587,7 @@ function Add-UICanvasAutoSuggest {
     param([string]$Name, [string]$Bind, [object]$Choices, [object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'AutoSuggest' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'AutoSuggest' -Bound $PSBoundParameters -Props @{}
 }
 
 # Lightweight Markdown viewer (headings, **bold**, *italic*, `code`, - bullets, images). -Text or -Path.
@@ -596,7 +606,7 @@ function Add-UICanvasMarkdown {
         $v = $PSBoundParameters[$p]; $full = (Resolve-Path -LiteralPath $v -ErrorAction SilentlyContinue).ProviderPath
         $props[$p] = if ($full) { $full } else { $v }
     }
-    Add-UICanvasControlInternal -Type 'Markdown' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Markdown' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Shapes ───────────────────────────────────────────────────────────────────
@@ -610,7 +620,7 @@ function Add-UICanvasRectangle {
     if ($PSBoundParameters.ContainsKey('Stroke'))          { $props.Stroke = $Stroke }
     if ($PSBoundParameters.ContainsKey('StrokeThickness')) { $props.StrokeThickness = $StrokeThickness }
     if ($PSBoundParameters.ContainsKey('CornerRadius'))    { $props.CornerRadius = $CornerRadius }
-    Add-UICanvasControlInternal -Type 'Rectangle' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Rectangle' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasEllipse {
@@ -622,7 +632,7 @@ function Add-UICanvasEllipse {
     if ($PSBoundParameters.ContainsKey('Fill'))            { $props.Fill = $Fill }
     if ($PSBoundParameters.ContainsKey('Stroke'))          { $props.Stroke = $Stroke }
     if ($PSBoundParameters.ContainsKey('StrokeThickness')) { $props.StrokeThickness = $StrokeThickness }
-    Add-UICanvasControlInternal -Type 'Ellipse' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Ellipse' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasLine {
@@ -635,7 +645,7 @@ function Add-UICanvasLine {
     if ($PSBoundParameters.ContainsKey('Y2'))              { $props.Y2 = $Y2 }
     if ($PSBoundParameters.ContainsKey('Stroke'))          { $props.Stroke = $Stroke }
     if ($PSBoundParameters.ContainsKey('StrokeThickness')) { $props.StrokeThickness = $StrokeThickness }
-    Add-UICanvasControlInternal -Type 'Line' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Line' -Bound $PSBoundParameters -Props $props
 }
 
 # ── Containers ───────────────────────────────────────────────────────────────
@@ -664,7 +674,7 @@ function Add-UICanvasPanel {
     foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Action', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type $(if ($Card) { 'Card' } else { 'Panel' }) -Bound $fwd -Props $props
+    _AddCanvasControl -Type $(if ($Card) { 'Card' } else { 'Panel' }) -Bound $fwd -Props $props
 }
 
 function Add-UICanvasCard {
@@ -708,7 +718,7 @@ function Add-UICanvasTabs {
     foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'OnChange', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type 'Tabs' -Bound $fwd -Props $props
+    _AddCanvasControl -Type 'Tabs' -Bound $fwd -Props $props
 }
 
 # One tab page inside Add-UICanvasTabs. The positional label is the tab header.
@@ -735,7 +745,7 @@ function Add-UICanvasTab {
     foreach ($p in 'Name', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type 'Tab' -Bound $fwd -Props $props
+    _AddCanvasControl -Type 'Tab' -Bound $fwd -Props $props
 }
 
 # Classic menu bar. -Items takes nested hashtables; a leaf's Action fires when clicked, Text '-' is a separator.
@@ -765,7 +775,7 @@ function Add-UICanvasMenu {
         elseif ($n.Action -or $n.Page) {
             $evt = if ($n.Name) { [string]$n.Name } else { '__mnu_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
             $act = if ($n.Action) { [scriptblock]$n.Action } else { [scriptblock]::Create("Show-UICanvasPage '$($n.Page -replace "'", "''")'") }
-            Add-UICanvasControlInternal -Type 'Event' -Bound @{ Name = $evt; Action = $act } | Out-Null
+            _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = $act } | Out-Null
             $o.evt = $evt
         }
         $o
@@ -773,7 +783,7 @@ function Add-UICanvasMenu {
 
     $props = @{ ItemsJson = (ConvertTo-Json @(foreach ($i in $Items) { _MenuNode $i }) -Depth 12 -Compress) }
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
-    Add-UICanvasControlInternal -Type 'Menu' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'Menu' -Bound $PSBoundParameters -Props $props
 }
 
 # Drag handle that resizes adjacent Grid rows/columns. Put it in its own Grid cell between the two panes.
@@ -787,7 +797,7 @@ function Add-UICanvasGridSplitter {
     $props = @{ Orientation = $Orientation }
     if ($PSBoundParameters.ContainsKey('Thickness'))  { $props.Thickness = $Thickness }
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
-    Add-UICanvasControlInternal -Type 'GridSplitter' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'GridSplitter' -Bound $PSBoundParameters -Props $props
 }
 
 # Scales its content to fit the available space (vector scaling, so text stays crisp).
@@ -814,7 +824,7 @@ function Add-UICanvasViewbox {
     foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type 'Viewbox' -Bound $fwd -Props $props
+    _AddCanvasControl -Type 'Viewbox' -Bound $fwd -Props $props
 }
 
 function Add-UICanvasExpander {
@@ -837,7 +847,7 @@ function Add-UICanvasExpander {
     foreach ($p in 'Name', 'Label', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
-    Add-UICanvasControlInternal -Type 'Expander' -Bound $fwd -Props $props
+    _AddCanvasControl -Type 'Expander' -Bound $fwd -Props $props
 }
 
 # ── Long-tail controls ─────────────────────────────────────────────────────────
@@ -845,7 +855,7 @@ function Add-UICanvasSeparator {
     [CmdletBinding()]
     param([string]$Name, [double]$X, [double]$Y, [double]$Width, [int]$ZIndex,
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'Separator' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'Separator' -Bound $PSBoundParameters -Props @{}
 }
 
 function Add-UICanvasDatePicker {
@@ -853,7 +863,7 @@ function Add-UICanvasDatePicker {
     param([string]$Name, [string]$Bind, [object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'DatePicker' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'DatePicker' -Bound $PSBoundParameters -Props @{}
 }
 
 function Add-UICanvasProgressRing {
@@ -864,7 +874,7 @@ function Add-UICanvasProgressRing {
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Foreground')) { $props.Foreground = $Foreground }
     if ($PSBoundParameters.ContainsKey('Thickness'))  { $props.Thickness = $Thickness }
-    Add-UICanvasControlInternal -Type 'ProgressRing' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'ProgressRing' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasNumberBox {
@@ -876,7 +886,7 @@ function Add-UICanvasNumberBox {
     if ($PSBoundParameters.ContainsKey('Minimum')) { $props.Minimum = $Minimum }
     if ($PSBoundParameters.ContainsKey('Maximum')) { $props.Maximum = $Maximum }
     if ($PSBoundParameters.ContainsKey('Step'))    { $props.Step = $Step }
-    Add-UICanvasControlInternal -Type 'NumberBox' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'NumberBox' -Bound $PSBoundParameters -Props $props
 }
 
 function Add-UICanvasDropDownButton {
@@ -884,7 +894,7 @@ function Add-UICanvasDropDownButton {
     param([Parameter(Position = 0)][object]$Label, [string]$Name, [object]$Choices, [object]$Value,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
-    Add-UICanvasControlInternal -Type 'DropDownButton' -Bound $PSBoundParameters -Props @{}
+    _AddCanvasControl -Type 'DropDownButton' -Bound $PSBoundParameters -Props @{}
 }
 
 function Add-UICanvasRichEdit {
@@ -894,5 +904,5 @@ function Add-UICanvasRichEdit {
         [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Placeholder')) { $props.Placeholder = $Placeholder }
-    Add-UICanvasControlInternal -Type 'RichEdit' -Bound $PSBoundParameters -Props $props
+    _AddCanvasControl -Type 'RichEdit' -Bound $PSBoundParameters -Props $props
 }

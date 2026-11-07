@@ -2,7 +2,34 @@
 
 All notable changes to the PoshUI project are documented here.
 
-## [1.5.2] - Unreleased
+## [1.5.3] - 2026-11-06
+
+### Fixed
+- **Both themes now declare the same keys.** `PrimaryBrush`, `SuccessBrush`, `DividerBrush`, the grey palette, the
+  spacing and shadow keys lived only in the light theme file, and `AccentBrush` only in the dark one, so a style, an
+  island or a script that named a key from the other file went unstyled when the theme flipped. Every key is in both
+  files now, with dark values where it matters (brighter semantic colours, deeper shadows).
+- **A named part inside a XAML island reports what it does, not clicks alone.** Its `-Actions` entry now runs on a
+  text change for an input, a selection for a list, grid or tree, a value for a slider or date picker, and a click
+  for a button as before. A `TreeView` part also reports its selected header as its value.
+- **`Add-UICanvasXaml -Path` resolves a relative path against the calling script's folder** (a dot-sourced file's
+  own), not the engine's working folder, which depended on where the app was launched from.
+- **A control that fails to build is no longer dropped in silence.** It is logged with its type, name and the
+  reason, and a red chip stands where it would have been. One bad child no longer blanks a whole layout page.
+- **Absolute pages get the same unused-property report as layout pages** (`[unused property]` in the log).
+- **A second control with a -Name already in use is reported as it is added**, naming both pages: at run time the
+  app keeps one registry of names and the last one silently wins.
+- **`Dock='Fill'` marks the child that fills a Dock layout**, wherever it is written; a helper declared after the
+  body no longer takes the fill from it.
+- **The definition is always handed to the engine as UTF-8 without a BOM, and the engine starts in the script's
+  current folder**, so relative paths in the definition resolve where the author stands on every host.
+
+### Changed
+- The module's private helper is `_AddCanvasControl` (was `Add-UICanvasControlInternal`): a private function no
+  longer looks like a cmdlet to anything that matches `Add-UICanvas*`.
+- The module requires engine 1.5.3 (the island events and `Dock='Fill'` live there).
+
+## [1.5.2] - 2026-11-03
 
 ### Fixed
 - **A second copy of an app failed to start while the first was running.** The engine opened its log

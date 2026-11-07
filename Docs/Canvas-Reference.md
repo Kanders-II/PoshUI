@@ -1,6 +1,6 @@
 # PoshUI Canvas — Capability & Control Reference (.NET 4.8 WPF)
 
-> Module `PoshUI.Canvas` **1.5.2** · requires engine `PoshUI.exe` **≥ 1.5.1** (checked at import).
+> Module `PoshUI.Canvas` **1.5.3** · requires engine `PoshUI.exe` **≥ 1.5.3** (checked at import).
 
 Free-form, responsive, themeable UI apps authored in PowerShell and rendered by the v1 WPF engine
 (`PoshUI.exe`). The WPF engine **software-renders**, so it does not require GPU compositing and runs on
@@ -25,7 +25,7 @@ $result = Show-PoshUICanvas        # launches PoshUI.exe; returns collected valu
 
 ### Layout roots (responsive)
 A page's `-Layout` makes it reflow instead of using absolute X/Y:
-- **Dock** — children pin to edges via `-Properties @{ Dock='Left/Right/Top/Bottom' }`; the last child fills. (A nav rail docks left; content fills + scrolls.)
+- **Dock** — children pin to edges via `-Properties @{ Dock='Left/Right/Top/Bottom' }`; the last child fills, or the one marked `Dock='Fill'`, wherever it is written. (A nav rail docks left; content fills + scrolls.)
 - **Grid** — `-Columns N` or `-ColumnWidths 'Auto,*,2*,120'`; place children with `@{ Row=; Column=; ColumnSpan=; RowSpan= }`.
 - **VStack / HStack / Wrap** — stack/flow with `-Spacing`.
 - **Canvas** (default) — absolute X/Y; the window auto-fits the content.

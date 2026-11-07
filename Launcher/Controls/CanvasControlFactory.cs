@@ -90,12 +90,30 @@ namespace Launcher.Controls
                 int idx = 0;
                 if (c.Children != null)
                 {
+                    CanvasControl fillCc = null; UIControlJson fillDef = null;
                     foreach (var child in c.Children)
                     {
-                        var childCc = Build(child, onEvent);
+                        CanvasControl childCc;
+                        try { childCc = Build(child, onEvent); }
+                        catch (Exception ex)
+                        {
+                            // One bad child must not blank the page: log it, mark its place, and go on with the rest.
+                            Launcher.Services.LoggingService.Error("Control " + DescribeControl(child) + " failed to build: " + ex.GetBaseException().Message, ex, component: "CanvasControlFactory");
+                            childCc = new CanvasControl { Name = child.Name, Def = child, Element = BuildFailure(child, ex) };
+                        }
+                        // A DockPanel fills its LAST child. A child marked Dock='Fill' is held back and added last, so the body
+                        // can be written where it reads best, and a helper declared after it no longer steals the fill.
+                        if (fillCc == null && inner is DockPanel && string.Equals(PStr(child, "Dock"), "Fill", StringComparison.OrdinalIgnoreCase))
+                        { fillCc = childCc; fillDef = child; continue; }
                         ApplyChildLayout(inner, childCc.Element, c, child, layout, ref idx, cols);
                         inner.Children.Add(childCc.Element);
                         cc.Children.Add(childCc);
+                    }
+                    if (fillCc != null)
+                    {
+                        ApplyChildLayout(inner, fillCc.Element, c, fillDef, layout, ref idx, cols);
+                        inner.Children.Add(fillCc.Element);
+                        cc.Children.Add(fillCc);
                     }
                 }
                 double stagger = PDbl(c, "Stagger", 0);
@@ -471,6 +489,24 @@ namespace Launcher.Controls
             else if (el is ProgressBar pbar) { cc.GetValue = () => pbar.Value; cc.SetValue = v => pbar.Value = AsDbl(v, 0); }
             else if (el is DatePicker dp) { cc.GetValue = () => dp.SelectedDate; cc.SetValue = v => dp.SelectedDate = AsDate(v); }
             else if (el is TextBlock t) { cc.GetValue = () => t.Text; cc.SetValue = v => t.Text = Str(v) ?? ""; }
+            else if (el is TreeView tv) { cc.GetValue = () => { var hi = tv.SelectedItem as HeaderedItemsControl; return hi != null ? hi.Header : tv.SelectedItem; }; cc.SetValue = v => { }; }
+        }
+
+        /// <summary>What a control that failed to build looks like on the page: a red chip naming it and the reason, where
+        /// the control would have been - so a wrong screen never comes with a clean log and a blank spot.</summary>
+        public static FrameworkElement BuildFailure(UIControlJson c, Exception ex)
+        {
+            return new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(40, 0xF8, 0x71, 0x71)), BorderBrush = Brush("#F87171"), BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 4, 8, 4), CornerRadius = new CornerRadius(4),
+                Child = new TextBlock { Text = "[" + DescribeControl(c) + " failed to build: " + (ex != null ? ex.GetBaseException().Message : "unknown error") + "]", Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap },
+            };
+        }
+
+        public static string DescribeControl(UIControlJson c)
+        {
+            return c == null ? "?" : (c.Type ?? "?") + (string.IsNullOrEmpty(c.Name) ? "" : " '" + c.Name + "'") + (string.IsNullOrEmpty(c.Label) ? "" : " (" + c.Label + ")");
         }
 
         private static FrameworkElement BuildCore(UIControlJson c, Action<string, string> onEvent, CanvasControl cc)
@@ -1835,6 +1871,7 @@ namespace Launcher.Controls
                         case "right": DockPanel.SetDock(el, Dock.Right); break;
                         case "top": DockPanel.SetDock(el, Dock.Top); break;
                         case "bottom": DockPanel.SetDock(el, Dock.Bottom); break;
+                        case "fill": break;   // the body: added last (see Build), filled by LastChildFill
                     }
                 }
                 if (spacing > 0 && el.ReadLocalValue(FrameworkElement.MarginProperty) == DependencyProperty.UnsetValue)
@@ -2528,11 +2565,24 @@ namespace Launcher.Controls
             {
                 var childDef = new UIControlJson { Name = fe.Name };
                 string xaScript;
-                if (xamlActions != null && xamlActions.TryGetValue(fe.Name, out xaScript)) childDef.Action = xaScript;
+                // The part's -Actions entry runs on what the part does: a click for a button (a CheckBox or ToggleButton
+                // click too), a text change for an input, a selection for a list, grid or tree, a value for a slider or date.
+                if (xamlActions != null && xamlActions.TryGetValue(fe.Name, out xaScript)) { childDef.Action = xaScript; childDef.OnChange = xaScript; }
                 var childCc = new CanvasControl { Name = fe.Name, Element = fe, Def = childDef };
                 WireValue(fe, childCc);
-                var bb = fe as System.Windows.Controls.Primitives.ButtonBase;
-                if (bb != null && onEvent != null) bb.Click += (s, e) => onEvent(fe.Name, "Clicked");
+                if (onEvent != null)
+                {
+                    string nm = fe.Name;
+                    if (fe is System.Windows.Controls.Primitives.ButtonBase bb) bb.Click += (s, e) => onEvent(nm, "Clicked");
+                    else if (fe is TextBox tb) tb.TextChanged += (s, e) => onEvent(nm, "ValueChanged");
+                    else if (fe is PasswordBox pb) pb.PasswordChanged += (s, e) => onEvent(nm, "ValueChanged");
+                    else if (fe is DataGrid dg) dg.SelectionChanged += (s, e) => { if (e.OriginalSource == dg) onEvent(nm, "ValueChanged"); };
+                    else if (fe is ComboBox cb) cb.SelectionChanged += (s, e) => { if (e.OriginalSource == cb) onEvent(nm, "ValueChanged"); };
+                    else if (fe is ListBox lb) lb.SelectionChanged += (s, e) => { if (e.OriginalSource == lb) onEvent(nm, "ValueChanged"); };
+                    else if (fe is TreeView tv) tv.SelectedItemChanged += (s, e) => onEvent(nm, "ValueChanged");
+                    else if (fe is Slider sl) sl.ValueChanged += (s, e) => onEvent(nm, "ValueChanged");
+                    else if (fe is DatePicker dp) dp.SelectedDateChanged += (s, e) => onEvent(nm, "ValueChanged");
+                }
                 parentCc.Children.Add(childCc);
             }
             foreach (var obj in System.Windows.LogicalTreeHelper.GetChildren(node))

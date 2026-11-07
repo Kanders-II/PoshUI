@@ -145,11 +145,12 @@ remediation — anything that takes minutes and can fail part-way.
 ### 3.9 Hybrid: XAML islands
 `Add-UICanvasXaml -Markup '…'` (or `-Path` to a `.xaml` file) splices raw WPF into a page. `x:Name`'d
 elements are registered, so `Get/Set-UICanvasValue` work on them, and `-Actions @{ name = { } }` wires
-**button clicks** to scriptblocks. Use it for what the cmdlets don't cover: custom templates, Storyboard
+each named part to a scriptblock that runs on what the part does: a **click** for a button, a **text change**
+for an input, a **selection** for a list, grid or tree, a **value** for a slider or date picker. Use it for what the cmdlets don't cover: custom templates, Storyboard
 animation, 3D, a bespoke navigation rail.
 **Limits:** the root must be a visual element (not a `ResourceDictionary`); no `x:Class` or code-behind
-event attributes; only button clicks are wired back; relative paths inside the file don't resolve against
-it. Keep islands small and self-contained.
+event attributes; a relative `-Path` resolves against the calling script's folder (a dot-sourced file's own),
+but relative paths *inside* the markup don't resolve against it. Keep islands small and self-contained.
 
 ### 3.10 Secondary windows and transient surfaces
 `New-UICanvasWindow` + `Show-UICanvasWindow` for a second window; `Show-UICanvasDialog` (confirm or prompt,

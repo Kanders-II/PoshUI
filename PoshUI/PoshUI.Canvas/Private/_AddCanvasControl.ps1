@@ -17,7 +17,7 @@
 # Keep it that way: untyped parameters, no helper calls, pipelines or scriptblock invocations on the common
 # path. The control hashtable is filled in the same key order as before so the JSON is unchanged.
 
-function Add-UICanvasControlInternal {
+function script:_AddCanvasControl {
     param([string]$Type, $Bound, $Props)
 
     $ctx = $Global:_PoshUICanvas
@@ -49,7 +49,17 @@ function Add-UICanvasControlInternal {
 
     $name = [string]$Bound['Name']
     $ctrl = @{ Type = $Type }
-    if ($name)                                   { $ctrl.Name = $name }
+    if ($name) {
+        $ctrl.Name = $name
+        # The app keeps ONE registry of names: a second control with the same -Name silently replaces the first for
+        # Get/Set-UICanvasValue and actions. Say so here, naming both places; a hashtable lookup, nothing more.
+        if (-not $ctx.ContainsKey('Names')) { $ctx.Names = @{} }
+        $names = $ctx.Names
+        $where = $ctx.CurrentStep.Title
+        if ($names.ContainsKey($name)) {
+            Write-Warning ("PoshUI: a control named '{0}' already exists on page '{1}'; this {2} on page '{3}' replaces it at run time (Get/Set-UICanvasValue and actions reach only the last one). Give it another -Name." -f $name, $names[$name], $Type, $where)
+        } else { $names[$name] = $where }
+    }
     if ($hasLabel)                               { $ctrl.Label = [string]$label }
     if ($null -ne $Bound['X'])                   { $ctrl.X = [double]$Bound['X'] }
     if ($null -ne $Bound['Y'])                   { $ctrl.Y = [double]$Bound['Y'] }
@@ -109,7 +119,7 @@ function Add-UICanvasControlInternal {
             $v = $Props[$k]
             $bag[$k] = $v
             if ($null -eq $v -or $v -is [string] -or $v -is [ValueType]) { continue }
-            if (Test-UICanvasNestedValue $v) {
+            if (_TestNestedValue $v) {
                 Write-Warning ((
                     "PoshUI: -Properties['{0}'] on {1}{2} is a nested object. Nested values do not " +
                     "round-trip through the UI definition; use the dedicated parameter " +
@@ -127,10 +137,10 @@ function Add-UICanvasControlInternal {
 
 # True when a property value is (or contains, at any depth) a dictionary or object that the definition's
 # flat Properties bag cannot carry. Called only for collection values; scalars never get here.
-function Test-UICanvasNestedValue($x) {
+function script:_TestNestedValue($x) {
     if ($x -is [System.Collections.IDictionary] -or $x -is [System.Management.Automation.PSCustomObject]) { return $true }
     if ($x -is [System.Collections.IEnumerable] -and $x -isnot [string]) {
-        foreach ($e in $x) { if (Test-UICanvasNestedValue $e) { return $true } }
+        foreach ($e in $x) { if (_TestNestedValue $e) { return $true } }
     }
     $false
 }

@@ -389,7 +389,7 @@ from user input).
 
 - **Paradigms:** async streaming; declarative filters; pause/resume via state.
 - **Shape:** a `Dock` page: a toolbar (source, filter text, level dropdown, Pause toggle, Clear) docked top,
-  the console filling the rest (last child).
+  the console filling the rest (the last child, or the one marked `Dock='Fill'`).
 - **Lanes:** one async pipeline that follows the source for the life of the window; filters read from
   state on each line so changing them needs no restart.
 - **Controls:** `Add-UICanvasConsole`, `Set-UICanvasProperty <console> AppendLine <text>` (appends and
@@ -416,7 +416,7 @@ Add-UICanvasPanel -Layout HStack -Spacing 8 -Properties @{ Dock = 'Top'; Margin 
     }
 "@))
 }
-Add-UICanvasConsole -Name logView       # last child: fills the page
+Add-UICanvasConsole -Name logView -Properties @{ Dock = 'Fill' }   # fills the page, wherever it is written
 ```
 Closing the window stops the pipeline, so the follow loop needs no exit condition. Disabling the button stops
 a second click starting a second follower.

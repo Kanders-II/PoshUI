@@ -54,6 +54,7 @@ function New-PoshUICanvas {
         Definition  = $ui
         CurrentStep = $null
         TargetStack = [System.Collections.Generic.Stack[object]]::new()
+        Names       = @{}      # control -Name -> the page it was declared on; duplicates are reported as they are added
         AutoPage    = $false
     }
 
