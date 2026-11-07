@@ -16,7 +16,7 @@ function script:_WireCascade {
         throw "-OptionsScript requires -DependsOn (the field name(s) whose change recomputes the options)."
     }
     $key = '__dep_' + ($Name -replace '[^A-Za-z0-9]', '')
-    $depLiteral = '@(' + (($DependsOn | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') + ')'
+    $depLiteral = '@(' + (($DependsOn | ForEach-Object { "'" + (_Esc $_) + "'" }) -join ',') + ')'
     $optBody = $OptionsScript.ToString()
     # Runs in the bridge runspace every $PollSeconds: only recompute when the watched fields actually changed.
     $watch = @"
@@ -25,7 +25,7 @@ function script:_WireCascade {
 `$__last = [string](Get-UICanvasState '$key')
 if (`$__cur -ne `$__last) {
   Set-UICanvasState '$key' `$__cur
-  Set-UICanvasProperty -Name '$Name' -Property ItemsSource -Value (@(& { $optBody })) -Quiet
+  Set-UICanvasProperty -Name '$(_Esc $Name)' -Property ItemsSource -Value (@(& { $optBody })) -Quiet
 }
 ''
 "@
@@ -39,7 +39,7 @@ function Add-UICanvasControl {
         [Parameter(Mandatory, Position = 0)][string]$Type,
         [string]$Name, [object]$Label, [object]$Value, [object]$Choices,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
-        [scriptblock]$Action, [scriptblock]$OnChange,
+        [scriptblock]$Action, [switch]$Async, [scriptblock]$OnChange,
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties
     )
     $bound = @{}
@@ -106,19 +106,19 @@ function Add-UICanvasToolbar {
     $linkMeta = @()
     foreach ($l in $Links) {
         $evt = '__tbl_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-        _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l -replace "'", "''")'") } | Out-Null
-        $linkMeta += ([ordered]@{ text = [string]$l; evt = $evt } | ConvertTo-Json -Compress)
+        _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l)'") } | Out-Null
+        $linkMeta += [ordered]@{ text = [string]$l; evt = $evt }
     }
-    $props.LinksJson = '[' + ($linkMeta -join ',') + ']'
+    $props.Links = @($linkMeta)
 
     $actMeta = @()
     foreach ($a in $Actions) {
         $evt = if ($a.Name) { [string]$a.Name } else { '__tba_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
-        if ($a.Action)   { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action } | Out-Null }
-        elseif ($a.Page) { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($a.Page -replace "'", "''")'") } | Out-Null }
-        $actMeta += ([ordered]@{ icon = [string]$a.Icon; image = [string]$a.Image; tooltip = [string]$a.Tooltip; evt = $evt } | ConvertTo-Json -Compress)
+        if ($a.Action)   { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action; Async = [bool]$a.Async } | Out-Null }
+        elseif ($a.Page) { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $a.Page)'") } | Out-Null }
+        $actMeta += [ordered]@{ icon = [string]$a.Icon; image = [string]$a.Image; tooltip = [string]$a.Tooltip; evt = $evt }
     }
-    $props.ActionsJson = '[' + ($actMeta -join ',') + ']'
+    $props.Actions = @($actMeta)
     _AddCanvasControl -Type 'Toolbar' -Bound $PSBoundParameters -Props $props
 }
 
@@ -154,7 +154,7 @@ function New-UICanvasWindow {
     $panel = @{ Type = 'Panel'; Properties = $cprops; Children = $childList }
 
     $props = @{
-        Title = $Title; Modal = [bool]$Modal; ContentJson = ($panel | ConvertTo-Json -Depth 32 -Compress)
+        Title = $Title; Modal = [bool]$Modal; Content = $panel
         Resizable = [bool]$Resizable; Topmost = [bool]$Topmost; Position = $Position
         NoScroll = [bool]$NoScroll; HideTitleBar = [bool]$HideTitleBar
     }
@@ -172,15 +172,15 @@ function Add-UICanvasFooter {
     if ($LeftText) { $props.LeftText = $LeftText }
     $linkMeta = @()
     foreach ($l in $Links) {
-        if ($l -is [string]) { $linkMeta += ([ordered]@{ text = $l; evt = '' } | ConvertTo-Json -Compress) }
+        if ($l -is [string]) { $linkMeta += [ordered]@{ text = $l; evt = '' } }
         else {
             $evt = ''
-            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action } | Out-Null }
-            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$($l.Page -replace "'", "''")'") } | Out-Null }
-            $linkMeta += ([ordered]@{ text = [string]$l.Text; evt = $evt } | ConvertTo-Json -Compress)
+            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action; Async = [bool]$l.Async } | Out-Null }
+            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l.Page)'") } | Out-Null }
+            $linkMeta += [ordered]@{ text = [string]$l.Text; evt = $evt }
         }
     }
-    $props.LinksJson = '[' + ($linkMeta -join ',') + ']'
+    $props.Links = @($linkMeta)
     _AddCanvasControl -Type 'Footer' -Bound $PSBoundParameters -Props $props
 }
 
@@ -189,7 +189,11 @@ function Add-UICanvasButton {
     [CmdletBinding()]
     param([Parameter(Position = 0)][object]$Label, [string]$Name,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
-        [scriptblock]$Action, [ValidateSet('Standard', 'Secondary', 'Accent', 'Primary', 'Subtle', 'Gradient')][string]$Style,
+        [scriptblock]$Action,
+        # -Async: the action runs as a background job (its own runspace, named after the button) so the UI and the
+        # other actions stay responsive; the button is disabled until it ends. See Start-UICanvasAsync for the contract.
+        [switch]$Async,
+        [ValidateSet('Standard', 'Secondary', 'Accent', 'Primary', 'Subtle', 'Gradient')][string]$Style,
         # Optional leading glyph: a friendly name (play, back, next, refresh, shield, server...),
         # a hex code point (0xE768 / U+E768 / E768), or a literal glyph character.
         [string]$Icon,
@@ -203,8 +207,7 @@ function Add-UICanvasButton {
 
     # If NavigateTo is given (and no explicit Action), synthesize a navigation action.
     if ($PSBoundParameters.ContainsKey('NavigateTo') -and -not $PSBoundParameters.ContainsKey('Action')) {
-        $escaped = $NavigateTo -replace "'", "''"
-        $PSBoundParameters['Action'] = [scriptblock]::Create("Show-UICanvasPage '$escaped'")
+        $PSBoundParameters['Action'] = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $NavigateTo)'")
     }
 
     _AddCanvasControl -Type 'Button' -Bound $PSBoundParameters -Props $props
@@ -296,12 +299,9 @@ function Add-UICanvasChartCard {
     if ($PSBoundParameters.ContainsKey('Series'))      { $props.Series = $Series }   # legend label
     if ($PSBoundParameters.ContainsKey('Type'))        { $props.ChartType = $Type }   # Bar (default) | Line | Area | Donut | Sparkline
     if ($Spline)                                       { $props.Spline = $true }       # smooth (curved) lines
-    # Multi-series: each dataset is @{ Name=..; Color=..; Values=@(..) } -> JSON-array string (nested data can't
-    # round-trip through the object-typed Properties dict; the engine parses it with MiniJson).
+    # Multi-series: each dataset is @{ Name=..; Color=..; Values=@(..) }, handed over as objects (2.0).
     if ($PSBoundParameters.ContainsKey('Datasets')) {
-        $props.DatasetsJson = '[' + (($Datasets | ForEach-Object {
-            [ordered]@{ name = $_.Name; color = $_.Color; values = @($_.Values) } | ConvertTo-Json -Depth 6 -Compress
-        }) -join ',') + ']'
+        $props.Datasets = @($Datasets | ForEach-Object { [ordered]@{ name = $_.Name; color = $_.Color; values = @($_.Values) } })
     }
     if ($PSBoundParameters.ContainsKey('Background'))  { $props.Background = $Background }
     if ($PSBoundParameters.ContainsKey('Foreground'))  { $props.Foreground = $Foreground }
@@ -525,8 +525,8 @@ function Add-UICanvasRepeater {
 # Keyboard shortcut: binds a key gesture (e.g. 'Ctrl+S', 'F5', 'Ctrl+Shift+D') to an action. Invisible control.
 function Add-UICanvasShortcut {
     [CmdletBinding()]
-    param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action)
-    _AddCanvasControl -Type 'Shortcut' -Bound @{ Action = $Action } -Props @{ Key = $Key }
+    param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action, [switch]$Async)
+    _AddCanvasControl -Type 'Shortcut' -Bound @{ Action = $Action; Async = [bool]$Async } -Props @{ Key = $Key }
 }
 
 # ── Reactive state ─────────────────────────────────────────────────────────────
@@ -536,14 +536,14 @@ function Add-UICanvasShortcut {
 function New-UICanvasState {
     [CmdletBinding()]
     param([Parameter(Mandatory, Position = 0)][hashtable]$State)
-    _AddCanvasControl -Type 'StateInit' -Bound @{} -Props @{ StateJson = ($State | ConvertTo-Json -Depth 6 -Compress) }
+    _AddCanvasControl -Type 'StateInit' -Bound @{} -Props @{ State = $State }
 }
 
 # Run an action whenever a state key changes (the new value is available via Get-UICanvasState).
 function Watch-UICanvasState {
     [CmdletBinding()]
-    param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action)
-    _AddCanvasControl -Type 'StateWatcher' -Bound @{ Action = $Action } -Props @{ Key = $Key }
+    param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(Mandatory)][scriptblock]$Action, [switch]$Async)
+    _AddCanvasControl -Type 'StateWatcher' -Bound @{ Action = $Action; Async = [bool]$Async } -Props @{ Key = $Key }
 }
 
 # Sortable DataGrid. -Columns names the columns (bound to that property); -Items seeds rows. Populate/refresh
@@ -558,10 +558,10 @@ function Add-UICanvasDataGrid {
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Columns')) { $props.Columns = $Columns }
-    # Complex rows are passed as a JSON-array STRING (DataContractJsonSerializer can't round-trip nested
-    # objects in an object-typed Properties dict); the engine parses it back. Forced array for 5.1.
+    # Rows go over as objects (2.0), each projected to the -Columns (or the first row's properties) as scalars:
+    # a row from Import-Csv, Get-Process or a hashtable looks the same, and nothing drags its object graph along.
     if ($PSBoundParameters.ContainsKey('Items')) {
-        $props.ItemsJson = '[' + (($Items | ForEach-Object { $_ | ConvertTo-Json -Depth 6 -Compress }) -join ',') + ']'
+        $props.Items = @($Items | ForEach-Object { _ProjectRow $_ $Columns })
     }
     # -BindItems 'key': rows follow a state list — Set-UICanvasState rebuilds the grid (auto add/remove).
     if ($PSBoundParameters.ContainsKey('BindItems')) { $props.BindItems = $BindItems }
@@ -576,7 +576,7 @@ function Add-UICanvasTreeView {
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Nodes')) {
-        $props.NodesJson = '[' + (($Nodes | ForEach-Object { $_ | ConvertTo-Json -Depth 10 -Compress }) -join ',') + ']'
+        $props.Nodes = @($Nodes | ForEach-Object { _ProjectNode $_ })   # Text / Expanded / Icon / Children, as objects (2.0)
     }
     _AddCanvasControl -Type 'TreeView' -Bound $PSBoundParameters -Props $props
 }
@@ -657,6 +657,7 @@ function Add-UICanvasPanel {
         [ValidateSet('Canvas', 'Stack', 'VStack', 'HStack', 'Grid', 'Wrap')][string]$Layout,
         [int]$Columns, [string]$ColumnWidths, [double]$Spacing, [double]$Padding,
         [scriptblock]$Action,   # makes the whole panel/card clickable (fires like a button)
+        [switch]$Async,         # ... as a background job (see Add-UICanvasButton -Async)
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties,
         [Parameter(Mandatory)][scriptblock]$Children)
 
@@ -671,7 +672,7 @@ function Add-UICanvasPanel {
     }
 
     $fwd = @{ Children = $childList }
-    foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Action', 'Tooltip', 'Visible', 'Enabled') {
+    foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Action', 'Async', 'Tooltip', 'Visible', 'Enabled') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
     _AddCanvasControl -Type $(if ($Card) { 'Card' } else { 'Panel' }) -Bound $fwd -Props $props
@@ -684,10 +685,11 @@ function Add-UICanvasCard {
         [ValidateSet('Canvas', 'Stack', 'VStack', 'HStack', 'Grid', 'Wrap')][string]$Layout,
         [int]$Columns, [string]$ColumnWidths, [double]$Spacing, [double]$Padding,
         [scriptblock]$Action,   # makes the whole card clickable (fires like a button)
+        [switch]$Async,         # ... as a background job (see Add-UICanvasButton -Async)
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties,
         [Parameter(Mandatory)][scriptblock]$Children)
     $fwd = @{ Card = $true }
-    foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Background', 'CornerRadius', 'Layout', 'Columns', 'ColumnWidths', 'Spacing', 'Padding', 'Action', 'Tooltip', 'Visible', 'Enabled', 'Properties', 'Children') {
+    foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'Background', 'CornerRadius', 'Layout', 'Columns', 'ColumnWidths', 'Spacing', 'Padding', 'Action', 'Async', 'Tooltip', 'Visible', 'Enabled', 'Properties', 'Children') {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
     Add-UICanvasPanel @fwd
@@ -774,14 +776,14 @@ function Add-UICanvasMenu {
         }
         elseif ($n.Action -or $n.Page) {
             $evt = if ($n.Name) { [string]$n.Name } else { '__mnu_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
-            $act = if ($n.Action) { [scriptblock]$n.Action } else { [scriptblock]::Create("Show-UICanvasPage '$($n.Page -replace "'", "''")'") }
-            _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = $act } | Out-Null
+            $act = if ($n.Action) { [scriptblock]$n.Action } else { [scriptblock]::Create("Show-UICanvasPage '$(_Esc $n.Page)'") }
+            _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = $act; Async = [bool]$n.Async } | Out-Null
             $o.evt = $evt
         }
         $o
     }
 
-    $props = @{ ItemsJson = (ConvertTo-Json @(foreach ($i in $Items) { _MenuNode $i }) -Depth 12 -Compress) }
+    $props = @{ Items = @(foreach ($i in $Items) { _MenuNode $i }) }   # as objects (2.0)
     if ($PSBoundParameters.ContainsKey('Background')) { $props.Background = $Background }
     _AddCanvasControl -Type 'Menu' -Bound $PSBoundParameters -Props $props
 }

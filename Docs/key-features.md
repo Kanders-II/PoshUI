@@ -1,275 +1,158 @@
 # Key Features
 
-PoshUI enables IT professionals to build professional Windows 11-style interfaces using PowerShell cmdlets—no WPF, XAML, or C# knowledge required.
+PoshUI lets IT professionals build Windows 11-style interfaces with PowerShell cmdlets: no WPF, XAML or C#
+knowledge required.
 
-## Four PowerShell Modules
+## One Module, One Engine
 
-PoshUI provides four independent modules that can be used separately or together:
-
-### Canvas *(new in v1.4.0)*
-**Free-form apps** — a blank page and nearly 90 cmdlets instead of a fixed shell. A single `.ps1` is the application:
-no XAML, no MVVM, no project scaffolding, no build step. Canvas can express the wizard, dashboard and workflow
-patterns below in one page.
+PoshUI is `PoshUI.Canvas`, a Windows PowerShell 5.1 module with 90 cmdlets, and `PoshUI.exe`, the WPF engine
+that renders what the module describes. A single `.ps1` is the application: no XAML, no MVVM, no project
+scaffolding, no build step.
 
 **Core Capabilities:**
 - The full WPF panel set (Grid, VStack, HStack, Wrap, Dock, absolute X/Y) with Card / Panel / Expander / **Tabs**
   / **Viewbox** containers and a **GridSplitter** for resizable panes
-- ~55 control types, plus **menu bars**, charts, reactive state, animation, secondary windows and shortcuts
-- **Engine-native workflow runner** (`-Engine`) — steps run on their own runspace with live progress, per-step
-  retry, timeouts, skip conditions and reboot-resume
-- **Off-gate script cards** — long jobs stream output live without freezing the rest of the app
+- Some 55 control types, plus **menu bars**, charts, reactive state, animation, secondary windows and shortcuts
+- **Three app shapes on one page type**: forms and wizards with gated Back/Next, dashboards with live cards, and
+  an engine-native workflow runner with per-step retry, timeouts, skip conditions and reboot-resume
+- **A background lane on any action**: `-Async` runs a button, shortcut, card or state-watcher action as a
+  named job, so a long scan or install never freezes the window
 - **Declarative cascading fields** (`-DependsOn` / `-OptionsScript`) and **master/detail grids** (`-OnChange`)
 - **Raw XAML escape hatch** for anything the cmdlets don't cover, still drivable from PowerShell
-
-**New in 1.5:**
-- **Ship it as an app** — `New-PoshUIApp` turns your script into `MyApp.exe` with your icon, an admin prompt if
-  it needs one, and Desktop/Start-menu shortcuts. Users double-click it: no `.ps1`, no console window
-  ([how to](./agent/11-staging-and-delivery.md#launching))
-- **Live light/dark switching** — the title-bar toggle and `Set-UICanvasTheme Light|Dark|Toggle` switch the
-  whole app in place, without restarting it or losing what was typed
-- **Markdown with pictures** — `Add-UICanvasMarkdown -Path` finds images beside the `.md` file (or under
-  `-BasePath` for `-Text` markdown) and shows them as captioned figures
-- **Multi-select data grids** — `Add-UICanvasDataGrid -Properties @{ SelectionMode = 'Multiple' }` adds
-  Ctrl/Shift-click selection, and `Get-UICanvasValue` returns the selected rows
-- **Launchpad, a learning example** — a complete app laid out as a project, to study and copy before you build
-  your own ([Structuring an App](./agent/17-structuring-an-app.md))
+- **Ship it as an app**: `New-PoshUIApp` turns your script into `MyApp.exe` with your icon, an admin prompt if
+  it needs one, and Desktop/Start-menu shortcuts ([how to](./agent/11-staging-and-delivery.md#launching))
 
 → [About Canvas](./canvas/about.md) · [Capability Reference](./Canvas-Reference.md) · [Agent Authoring Guide](./agent/README.md)
 
-### Wizards
-Step-by-step guided interfaces for configuration, deployment, and setup tasks. Perfect for server provisioning, application deployment, and user onboarding.
+---
 
-**Core Capabilities:**
-- 12+ built-in input controls (text, dropdowns, dates, file pickers)
-- Multi-step navigation with validation
-- Live execution console showing real-time PowerShell output
-- Dynamic controls with cascading dropdowns
-- Custom branding and styling
+## Data Goes Over as Objects
 
-[Learn more about Wizards →](./wizards/about.md)
+The module hands the engine real objects, not strings inside strings:
 
-### Dashboards
-Card-based monitoring interfaces with real-time data visualization. Perfect for system monitoring, KPI displays, and IT operations centers.
+- A `-Properties` value can be nested: hashtables, arrays and PSCustomObjects up to 16 levels deep (anything
+  deeper is left out with a warning).
+- `Add-UICanvasDataGrid -Items` takes rows as they come from `Get-Process` or `Import-Csv`; each row is
+  projected to the `-Columns` you name (or the first row's properties) as plain values.
+- Tree nodes, chart datasets, toolbar and footer links, menu items, `New-UICanvasState`, a secondary window's
+  content and a workflow's steps all travel the same way.
 
-**Core Capabilities:**
-- MetricCards for KPIs and system metrics
-- GraphCards with bar, line, area, and pie charts
-- DataGridCards for tabular data with sorting and filtering
-- ScriptCards that turn PowerShell scripts into clickable tools
-- Live refresh with automatic data updates
-- Category filtering for organizing cards
-
-[Learn more about Dashboards →](./dashboards/about.md)
-
-### Workflows
-Multi-step automated processes with progress tracking and reboot/resume capabilities. Perfect for server deployments, software installations, and maintenance tasks.
-
-**Core Capabilities:**
-- Task-based execution with progress tracking
-- Approval gates for manual checkpoints
-- Reboot and resume support for long-running processes
-- Inter-task data passing
-- CMTrace-compatible logging
-- Error handling and retry logic
-
-[Learn more about Workflows →](./workflows/about.md)
+```powershell
+Add-UICanvasDataGrid -Name procs -Columns Name, Id, CPU `
+    -Items (Get-Process | Sort-Object CPU -Descending | Select-Object -First 20)
+```
 
 ---
 
-## ScriptCards: Turn Scripts into Tools
+## The Async Lane
 
-One of PoshUI's most powerful features is the ability to turn PowerShell scripts into clickable tools that anyone can use—no command line knowledge required.
+An `-Action` normally runs in the app's own PowerShell session, one at a time. Add `-Async` and it runs as a
+background job named after the control:
 
-**Why ScriptCards Matter:**
-- **Help Desk Teams** - Give support staff tools to reset passwords, check system status, or restart services
-- **Self-Service Portals** - Let users run approved operations without submitting tickets
-- **Team Collaboration** - Share automation scripts with colleagues who prefer a GUI
-- **Training** - Provide guided tools for new team members learning your infrastructure
-
-**Example:**
-```powershell
-Add-UIScriptCard -Step 'Tools' -Name 'RestartIIS' `
-    -Title 'Restart IIS Service' `
-    -ScriptBlock { Restart-Service W3SVC -Force } `
-    -Description 'Restarts the IIS web service' `
-    -Icon 'Refresh'
-```
-
-[Learn more about ScriptCards →](./visualization/script-cards.md)
-
----
-
-## Rich Control Library
-
-PoshUI provides over 12 built-in controls for building professional interfaces:
-
-**Input Controls:**
-- TextBox, MultiLine, Password
-- Dropdown (static and editable)
-- ListBox, OptionGroup (radio buttons)
-- Checkbox, Toggle switches
-- Numeric spinner, Date picker
-- File picker, Folder picker
-
-**Display Controls:**
-- Card (informational content)
-- Banner (hero sections)
-- Progress bars
-- Icons and images
-
-**Dynamic Controls:**
-- Cascading dropdowns with scriptblock data sources
-- Controls that show/hide based on user input
-- Real-time validation and error messages
-
-[Explore all controls →](./controls/about.md)
-
----
-
-## Data Visualization
-
-Build professional monitoring dashboards with specialized visualization cards:
-
-**MetricCards** - Display KPIs with trends and targets
-```powershell
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU Usage' `
-    -Value { (Get-CimInstance Win32_Processor).LoadPercentage } `
-    -Unit '%' -Target 80 -Trend 'down'
-```
-
-**GraphCards** - Visualize data with charts (Bar, Line, Area, Pie)
-```powershell
-Add-UIChartCard -Step 'Dashboard' -Name 'Trends' -Title 'Usage Trends' `
-    -ChartType 'Line' -Data $chartData
-```
-
-**DataGridCards** - Display tabular data with sorting and filtering
-```powershell
-Add-UITableCard -Step 'Dashboard' -Name 'Processes' -Title 'Top Processes' `
-    -Data (Get-Process | Select-Object -First 10)
-```
-
-[Learn more about Visualization Cards →](./dashboards/visualization-cards.md)
-
----
-
-## Workflow Automation
-
-PoshUI.Workflow enables enterprise-grade automation with features IT professionals need:
-
-**Reboot & Resume** - Workflows can save their state, request a system reboot, and automatically resume from the next task after login.
+- The control is disabled until the job ends; a second start while it runs is refused with a toast.
+- The block travels as text to a fresh runspace: no outer variables, no closures, no `$using:`.
+- Results come back only through `Set-UICanvasState`, `Set-UICanvasValue` or `Set-UICanvasProperty`.
+- Every error is logged under the job's name and the first one is toasted; closing the window stops every job.
 
 ```powershell
-Add-UIWorkflowTask -Name 'InstallUpdates' -Title 'Install Windows Updates' `
-    -ScriptBlock {
-        Install-WindowsUpdate -AcceptAll
-        $PoshUIWorkflow.RequestReboot("Windows updates require restart")
-    }
-```
-
-**Progress Tracking** - Two modes for different scenarios:
-- Auto-progress: Simple tasks that complete quickly
-- Manual progress: Precise control with `UpdateProgress()` for long-running operations
-
-**Data Passing** - Share data between wizard inputs, workflow tasks, and execution context using `$PoshUIContext`.
-
-[Learn more about Workflows →](./workflows/about.md)
-
----
-
-## Professional Theming
-
-PoshUI features native Windows 11-style theming with automatic dark mode support:
-
-- **Auto Theme** - Automatically detects Windows system theme
-- **Light Theme** - High-contrast light theme with white backgrounds
-- **Dark Theme** - Modern dark theme with deep charcoal backgrounds
-- **Theme Toggle** *(v1.3.0)* - Sun/moon button in title bar lets users switch themes at runtime
-- **Dual-Mode Custom Themes** *(v1.3.0)* - Define independent color palettes for light and dark modes
-- **24 Color Slots** - Override any combination of background, sidebar, accent, text, input, and typography settings
-- **Consistent Styling** - All controls follow Windows 11 design language
-
-```powershell
-# Built-in themes
-Show-PoshUIWizard -Theme 'Auto'  # Follows system theme
-
-# Custom dual-mode themes (v1.3.0)
-Set-UITheme -Light @{
-    AccentColor       = '#E91E63'
-    SidebarBackground = '#880E4F'
-} -Dark @{
-    AccentColor       = '#00BFA5'
-    SidebarBackground = '#0A1A18'
+Add-UICanvasButton 'Collect logs' -Style Accent -Async -Action {
+    $zip = Join-Path $env:TEMP 'logs.zip'
+    Compress-Archive -Path C:\Logs\* -DestinationPath $zip -Force
+    Set-UICanvasValue -Name status -Value "Saved $zip"
 }
 ```
 
-[Learn more about Theming →](./platform/theming.md)
+`Start-UICanvasAsync -Name` starts a job from code, `Get-UICanvasAsync` lists the ones running (name, label,
+start time, seconds, whether a stop was asked for) and `Stop-UICanvasAsync` asks one to stop.
+`Add-UICanvasScriptCard` is built on the same lane. [Runtime](./agent/03-runtime-and-interactivity.md)
 
 ---
 
-## PNG Icons *(v1.3.0)*
+## Forms, Dashboards and Workflows
 
-Use full-color PNG or ICO images instead of monochrome glyphs for a richer visual experience:
+**Forms and wizards**: multi-page flows with `Add-UICanvasWizardNav`, required fields (`-Require`), a
+`-Validate` block that returns the error to show, step indicators and navigation locking.
 
-![Wizard with Emoji PNG Icons](./images/visualization/Wizard_EmojiIcons_Dark.png)
+**Dashboards**: metric, status, table and chart cards, `-Refresh` on any value, reactive state binding,
+data-driven repeaters, and `Add-UICanvasScriptCard` for a job that streams its output into the card.
 
-- **Sidebar steps** - Colorful icons in the navigation sidebar
-- **Metric cards** - Branded icons on KPI displays
-- **Info cards** - Visual context on informational cards
-- **Banners** - Overlay images on hero sections
-- **Carousel slides** - Per-slide PNG icons in carousel banners (Wizard, Dashboard, Workflow)
-- **Branding** - Full-color logos in sidebar header and title bar
+**Workflows**: declare steps with `Add-UICanvasWorkflowStep`, then `Add-UICanvasWorkflow -Engine` runs them on
+their own runspace with live progress, retry, timeouts, skip conditions and reboot-resume.
 
 ```powershell
-# PNG icon on a wizard/dashboard step
-Add-UIStep -Name 'Config' -Title 'Configuration' -IconPath 'C:\Icons\gear_3d.png'
-
-# PNG icon on a metric card
-Add-UIMetricCard -Step 'Overview' -Name 'CPU' -Title 'CPU' -Value 75 -Unit '%' `
-    -IconPath 'C:\Icons\cpu_3d.png'
-
-# PNG icons on carousel slides
-$carouselItems = @(
-    @{
-        Title = 'Performance Dashboard'
-        Subtitle = 'Real-time system monitoring'
-        BackgroundColor = '#1B3A57'
-        IconPath = 'C:\Icons\graph_3d.png'
-    },
-    @{
-        Title = 'Gauge Controls'
-        Subtitle = 'Radial gauges show metrics at a glance'
-        BackgroundColor = '#DC2626'
-        IconPath = 'C:\Icons\stopwatch_3d.png'
-    }
-)
-Add-UIBanner -Step 'Overview' -Title 'Dashboard' -CarouselSlides $carouselItems -AutoRotate $true
+Add-UICanvasWorkflowStep 'Install updates' -ExpectedSeconds 120 -Retry 1 -Script {
+    $wf.WriteOutput('installing...', 'INFO')
+    $wf.RequestReboot('Updates need a restart')   # the run resumes after the reboot
+}
+Add-UICanvasWorkflow -Engine -Name deploy -StateFile 'C:\ProgramData\MyApp\state.json'
 ```
 
-PNG icons fall back to glyph icons automatically if the file path is invalid.
+[Wizards & Workflows](./agent/06-flows-wizard-workflow.md)
 
-[Learn more about Icons →](./configuration/icons.md)
+---
+
+## Theming
+
+Windows 11-style theming with light and dark modes:
+
+- **Auto, Light, Dark**: `New-PoshUICanvas -Theme` follows Windows or forces a mode
+- **Presets and accents**: `Set-UITheme -Preset Slate -Accent Sky` gives a complete look in one line
+- **Slot overrides**: change any of the colour slots (background, cards, sidebar, text, inputs, buttons,
+  semantic colours, font, corner radius), with separate `-Light` and `-Dark` palettes if you want them
+- **Live switching**: the title-bar button and `Set-UICanvasTheme Toggle` switch the whole app in place,
+  without a restart and without losing what was typed
+
+```powershell
+New-PoshUICanvas -Title 'App' -Theme Dark
+Set-UITheme -Preset Slate -Accent Sky -Theme @{ CardBackground = '#10192E' }
+```
+
+[Theming](./platform/theming.md) · [Custom Themes](./platform/custom-themes.md)
+
+---
+
+## PNG Icons
+
+Use full-colour PNG, ICO or JPG images wherever an icon or image is taken: buttons, icons, badges, banners,
+checkboxes, dropdown items, container backgrounds, the window title and the sidebar header. A named glyph or a
+Segoe MDL2 character works in the same places.
+
+```powershell
+New-PoshUICanvas -Title 'Fleet' -WindowTitleIcon 'C:\Icons\fleet.png' -SidebarHeaderIcon 'C:\Icons\logo.png'
+Add-UICanvasButton 'Deploy' -Icon 'C:\Icons\rocket_3d.png' -Style Accent
+```
+
+[Icons](./configuration/icons.md)
+
+---
+
+## Security
+
+- The files the module and the engine exchange live under `%TEMP%\PoshUI` with random names and an ACL that
+  names the current user alone; an app built with `New-PoshUIApp` hands its definition over in-process and
+  writes nothing there.
+- The module warns at import when the engine it would launch is not the signed build; the engine checks its
+  own signature at startup.
+- A strict trust mode (`POSHUI_TRUST=strict`, or `"Trust": "Strict"` in the app's `.app.json`) refuses XAML
+  islands that can reach code and keeps file reads inside the app folder.
+- Password values travel DPAPI-protected and arrive as `SecureString`; logs record control names, never values.
+
+[Security](./platform/security.md)
 
 ---
 
 ## Development Tools
 
-PoshUI includes tools to help you build and debug your interfaces:
-
-**Get-PoshUIDashboard** - Inspect dashboard structure during development
+**Verbose output** on any cmdlet:
 ```powershell
-Get-PoshUIDashboard -IncludeProperties
+Add-UICanvasDataGrid -Name procs -Items (Get-Process) -Verbose
 ```
 
-**Verbose Output** - Enable detailed logging to understand what's happening
-```powershell
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Verbose
-```
+**Engine debugging** with `Show-PoshUICanvas -AppDebug`, and `-Validate` to check the definition without
+opening a window.
 
-**CMTrace Logging** - All operations are logged in CMTrace-compatible format
-```
-%LOCALAPPDATA%\PoshUI\Logs\PoshUI_*.log
-```
+**CMTrace logging**: `PoshUI.log` in the `logs` folder beside `PoshUI.exe` (normally `PoshUI\bin\logs\`), or
+the app's own log folder for an exe made with `New-PoshUIApp`. [Logging](./platform/logging.md)
 
 ---
 
@@ -278,29 +161,29 @@ Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Verbose
 **Requirements:**
 - Windows 10/11 or Windows Server 2016+ (x64)
 - .NET Framework 4.8 (pre-installed on Windows 10+)
-- Windows PowerShell 5.1 (included with Windows)
+- Windows PowerShell 5.1 (included with Windows); PowerShell 7 works for authoring
 
 **Architecture:**
 - Built on .NET Framework 4.8
-- Hybrid PowerShell + WPF architecture
-- Zero external dependencies
-- Single executable distribution
+- PowerShell describes the app, WPF renders it
+- Zero third-party dependencies
+- One engine executable plus one module folder
 
 **Enterprise Ready:**
 - Works in restricted environments (air-gapped systems)
 - No internet connection required
-- No third-party dependencies
+- Authenticode-signed engine; a strict trust mode for locked-down apps
 - Compatible with SCCM/MECM task sequences
 
 ---
 
 ## Get Started
 
-Ready to build your first PoshUI interface?
+Ready to build your first PoshUI app?
 
 1. **[Installation](./installation.md)** - Download and install PoshUI
-2. **[Get Started Guide](./get-started.md)** - Create your first wizard, dashboard, or workflow
-3. **[Examples](./examples/demo-all-controls.md)** - Explore working demonstrations
+2. **[Get Started Guide](./get-started.md)** - Create your first Canvas app
+3. **[About Canvas](./canvas/about.md)** - How it works and what it can do
 4. **[Cmdlet Reference](./cmdlet-reference.md)** - Complete PowerShell cmdlet documentation
 
 ---

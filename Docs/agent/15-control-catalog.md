@@ -71,6 +71,7 @@ Add-UICanvasPanel -Layout VStack -Spacing 8 -Children { Add-UICanvasLabel 'Insid
 | `Stretch` | String |  |
 | `StretchDirection` | String |  |
 | `Spacing` * | Double |  |
+| `Async` * | SwitchParameter |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -104,6 +105,7 @@ Add-UICanvasCard -Layout VStack -Spacing 8 -Children { Add-UICanvasLabel 'Card' 
 | `Stretch` | String |  |
 | `StretchDirection` | String |  |
 | `Spacing` * | Double |  |
+| `Async` * | SwitchParameter |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -990,6 +992,7 @@ Add-UICanvasButton 'Button' -Name btn1 -Style Accent -Action { Show-UICanvasToas
 | `GradientTo` | String |  |
 | `Icon` | String |  |
 | `Style` | String | Standard \| Secondary \| Accent \| Primary \| Subtle \| Gradient |
+| `Async` * | SwitchParameter |  |
 | `NavigateTo` * | String |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
@@ -1001,14 +1004,13 @@ Menu bar from nested @{Text; Items; Action} hashtables. A leaf's Action runs whe
 Cmdlet: `Add-UICanvasMenu`
 
 ```powershell
-Add-UICanvasMenu -Items @(@{ Text = 'File'; Items = @(@{ Text = 'Open'; Gesture = 'Ctrl+O'; Action = { Show-UICanvasToast -Message 'Open' } }, @{ Text = '-' }, @{ Text = 'Exit'; Action = { Submit-UICanvas } }) })
+Add-UICanvasMenu -Items @(@{ Text = 'File'; Items = @(@{ Text = 'Exit'; Action = { Submit-UICanvas } }) }) -Properties @{ Dock = 'Top' }
 ```
 
 | Property | Type | Values |
 |---|---|---|
 | `Background` | String |  |
-| `ItemsJson` | String |  |
-| `Items` * | Object[] |  |
+| `Items` | Object[] |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -1018,18 +1020,20 @@ Docked app toolbar with brand, links and actions. Links become hidden Event cont
 
 Cmdlet: `Add-UICanvasToolbar`
 
+```powershell
+Add-UICanvasToolbar -Brand 'My app' -BrandIcon 'home' -Actions @(@{ Icon = 'refresh'; Tooltip = 'Refresh'; Action = { Show-UICanvasToast -Message 'refreshed' } }) -Properties @{ Dock = 'Top' }
+```
+
 | Property | Type | Values |
 |---|---|---|
-| `ActionsJson` | String |  |
+| `Actions` | Object[] |  |
 | `Active` | String |  |
 | `Background` | String |  |
 | `BarHeight` | String |  |
 | `Brand` | String |  |
 | `BrandIcon` | String |  |
-| `LinksJson` | String |  |
+| `Links` | String[] |  |
 | `Status` | String |  |
-| `Links` * | String[] |  |
-| `Actions` * | Object[] |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -1039,11 +1043,14 @@ Docked status/footer strip.
 
 Cmdlet: `Add-UICanvasFooter`
 
+```powershell
+Add-UICanvasFooter -LeftText 'v1.0' -Links @('Ready') -Properties @{ Dock = 'Bottom' }
+```
+
 | Property | Type | Values |
 |---|---|---|
 | `LeftText` | String |  |
-| `LinksJson` | String |  |
-| `Links` * | Object[] |  |
+| `Links` | Object[] |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -1106,8 +1113,14 @@ Engine-native step runner (Add-UICanvasWorkflow -Engine). Steps carry retry/time
 
 Cmdlet: `Add-UICanvasWorkflow`
 
+```powershell
+Add-UICanvasWorkflowStep 'Step one' -Script { 'done' }
+Add-UICanvasWorkflow -Engine -Name wf1 -StartLabel 'Run' -ShowLog
+```
+
 | Property | Type | Values |
 |---|---|---|
+| `Steps` | String |  |
 | `StepsJson` | String |  |
 | `Title` | String |  |
 | `Engine` * | SwitchParameter |  |
@@ -1138,9 +1151,8 @@ Add-UICanvasDataGrid -Name grid1 -Columns @('Name','Status') -Items @(@{Name='a'
 | Property | Type | Values |
 |---|---|---|
 | `Columns` | String[] |  |
-| `ItemsJson` | String |  |
+| `Items` | Object[] |  |
 | `SelectionMode` | String | Single \| Multiple |
-| `Items` * | Object[] |  |
 | `BindItems` * | String |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
@@ -1157,8 +1169,7 @@ Add-UICanvasTreeView -Name tree1 -Nodes @(@{Text='Root';Children=@(@{Text='Child
 
 | Property | Type | Values |
 |---|---|---|
-| `NodesJson` | String |  |
-| `Nodes` * | Object[] |  |
+| `Nodes` | Object[] |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -1372,6 +1383,7 @@ Add-UICanvasShortcut 'Ctrl+S' -Action { Show-UICanvasToast -Message 'saved' }
 | Property | Type | Values |
 |---|---|---|
 | `Key` * | String |  |
+| `Async` * | SwitchParameter |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -1452,7 +1464,7 @@ a Run button), so they have no `Type` of their own. Their parameters are in the
 | `Add-UICanvasFilePicker` | A file path field with a Browse button that opens a native open-file dialog and fills the textbox. |
 | `Add-UICanvasFolderPicker` | A folder path field with a Browse button that opens a native folder dialog and fills the textbox. |
 | `Add-UICanvasRepeater` | Data-driven repeater: invokes -Template once per item, emitting its controls into the current container. |
-| `Add-UICanvasScriptCard` | A dashboard card that runs a script in the background (its own runspace via Start-UICanvasAsync): a title, a live status, a Run button, and an output console. |
+| `Add-UICanvasScriptCard` | A dashboard card that runs a script in the background (the Run button is -Async: a job of its own): a title, a live status, a Run button, and an output console. |
 | `Add-UICanvasWizardNav` | Renders a wizard footer (Back + Next/Finish). |
 | `Add-UICanvasWizardSteps` | Renders a step indicator (numbered chips) with the current step highlighted. |
 | `Add-UICanvasWorkflowStep` | Declares one workflow step (name + detail + an in-app script). |

@@ -1,17 +1,15 @@
 #Requires -Version 5.1
 
-# PoshUI.Canvas — free-form, absolute-positioned canvas apps for the v1 (.NET 4.8 / WPF) engine.
-# Authors place controls by X/Y with Add-UICanvas* cmdlets; Show-PoshUICanvas serializes the
-# definition to JSON and launches PoshUI.exe (the WPF Launcher), which renders a Canvas page.
-#
-# This module is self-contained (no dependency on the Wizard/Dashboard modules). It mirrors the
-# WinUI 3 PoshUI3.Canvas authoring surface so the same scripts run on both engines.
+# PoshUI.Canvas — the one PoshUI module (2.0): free-form and layout pages for the .NET 4.8 / WPF engine.
+# Authors build pages with Add-UICanvas* cmdlets; Show-PoshUICanvas hands the definition to PoshUI.exe
+# (as a user-only JSON file, or in-process when the script runs inside its own app), which renders it and
+# runs the actions.
 
 $script:ModuleRoot = $PSScriptRoot
 
-# This module's renderer features (flow modes, XAML hatch, motion/async/toasts/dialogs, diagnostics) need a
-# matching engine. Warn at import if the PoshUI.exe we'd launch is older than this minimum.
-$script:MinEngineVersion = [version]'1.5.3'
+# The module and the engine move together: objects on the wire, the async lane and the trust policy live in
+# the 2.0 engine. Warn at import if the PoshUI.exe we'd launch is older than this minimum.
+$script:MinEngineVersion = [version]'2.0.0'
 try {
     $parentRoot = Split-Path $PSScriptRoot -Parent
     $engine = @(
@@ -23,7 +21,15 @@ try {
     if ($engine) {
         $fv = (Get-Item $engine).VersionInfo.FileVersion
         if ($fv -and ([version]$fv) -lt $script:MinEngineVersion) {
-            Write-Warning "PoshUI.Canvas needs engine >= $($script:MinEngineVersion) but found $fv at '$engine'. Newer cmdlets (e.g. Set-UICanvasAnimate, Add-UICanvasXaml, Show-UICanvasToast) may not work. Rebuild the Launcher."
+            Write-Warning "PoshUI.Canvas needs engine >= $($script:MinEngineVersion) but found $fv at '$engine'. A 2.0 definition (objects instead of JSON strings, -Async, the in-process hand-off) will not work on it. Rebuild the Launcher or install the 2.0 release."
+        }
+        # The engine runs every action with the script's own rights: say once when it is not the signed build.
+        # A development build is never signed; set POSHUI_SKIP_SIGCHECK=1 to silence this while building it.
+        if ($env:POSHUI_SKIP_SIGCHECK -ne '1') {
+            $sig = Get-AuthenticodeSignature -LiteralPath $engine -ErrorAction SilentlyContinue
+            if ($sig -and $sig.Status -ne 'Valid') {
+                Write-Warning "PoshUI: the engine at '$engine' is not signed or its signature is invalid ($($sig.Status)). Use the signed release build, or set POSHUI_SKIP_SIGCHECK=1 for a development build."
+            }
         }
     }
 } catch { }
@@ -57,5 +63,5 @@ Export-ModuleMember -Function @(
     'Add-UICanvasWorkflowStep', 'Add-UICanvasWorkflow', 'Add-UICanvasScriptCard', 'Add-UICanvasWizardNav', 'Add-UICanvasWizardSteps',
     'Add-UICanvasFolderPicker', 'Add-UICanvasFilePicker',
     'Set-UICanvasValue', 'Set-UICanvasProperty', 'Get-UICanvasValue', 'Show-UICanvasPage', 'Submit-UICanvas',
-    'Lock-UICanvasNavigation', 'Unlock-UICanvasNavigation', 'Set-UICanvasState', 'Get-UICanvasState', 'Set-UICanvasTheme', 'Get-UICanvasTheme', 'New-PoshUIApp', 'Set-UICanvasAnimate', 'Start-UICanvasAsync', 'Show-UICanvasToast', 'Show-UICanvasDialog', 'Show-UICanvasFlyout', 'Show-UICanvasWindow', 'Close-UICanvasWindow', 'Select-UICanvasFolder', 'Select-UICanvasFile'
+    'Lock-UICanvasNavigation', 'Unlock-UICanvasNavigation', 'Set-UICanvasState', 'Get-UICanvasState', 'Set-UICanvasTheme', 'Get-UICanvasTheme', 'New-PoshUIApp', 'Set-UICanvasAnimate', 'Start-UICanvasAsync', 'Stop-UICanvasAsync', 'Get-UICanvasAsync', 'Show-UICanvasToast', 'Show-UICanvasDialog', 'Show-UICanvasFlyout', 'Show-UICanvasWindow', 'Close-UICanvasWindow', 'Select-UICanvasFolder', 'Select-UICanvasFile'
 )

@@ -1,120 +1,62 @@
 # Icons Reference
 
-PoshUI supports two types of icons: **Segoe MDL2 Assets** glyphs (monochrome, built into Windows) and **PNG/ICO image files** (full-color). You can use either type across wizards, dashboards, and workflows.
+PoshUI supports two kinds of icons: **Segoe MDL2 Assets** glyphs (monochrome, built into Windows) and **image
+files** (PNG/ICO, full colour).
 
-## Glyph Icons (Segoe MDL2)
+## Where icons go
 
-Glyph icons are specified using their HTML entity code (e.g., `&#xE710;`). They are monochrome and inherit the theme's accent color.
+| Cmdlet | Parameter | Takes |
+|--------|-----------|-------|
+| `New-PoshUICanvas` | `-WindowTitleIcon` | Title bar and taskbar icon: PNG/ICO path or glyph |
+| `New-PoshUICanvas` | `-SidebarHeaderIcon` | Navigation rail header: PNG/ICO path or glyph |
+| `Add-UICanvasPage` | `-Icon` | The page's entry in the navigation rail or top bar: glyph or PNG/ICO path |
+| `Add-UICanvasButton` | `-Icon` | A leading glyph: a friendly name (`play`, `back`, `next`, `refresh`, `shield`, `server`, `folder`, ...), a hex code point (`0xE768`, `U+E768`, `E768`) or a literal glyph |
+| `Add-UICanvasIcon` | `-Icon` | A standalone glyph, sized with `-FontSize` and coloured with `-Foreground` |
+| `Add-UICanvasImage` | `-Source` | Any PNG/ICO/JPG/BMP image |
+| `Add-UICanvasToolbar` | `-BrandIcon`, and `Icon` / `Image` per action | The toolbar's brand mark and its action buttons |
+| `New-PoshUIApp` | `Icon` in the `.app.json` (and `-StampIcon`) | The app exe's own icon |
 
-```powershell
-# Glyph icon on a step
-Add-UIStep -Name 'Home' -Title 'Introduction' -Icon '&#xE8BC;'
-```
+A relative image path resolves beside the calling script.
 
-## PNG Icons
+## Glyph icons
 
-*Added in v1.3.0*
-
-Use the `-IconPath` parameter to display full-color PNG or ICO images instead of monochrome glyphs. PNG icons are ideal for branded interfaces, emoji-style visuals, or any scenario where color and detail matter.
-
-```powershell
-# PNG icon on a step
-Add-UIStep -Name 'Config' -Title 'Configuration' -IconPath 'C:\Icons\gear_3d.png'
-
-# PNG icon on a metric card
-Add-UIMetricCard -Step 'Overview' -Name 'CPU' -Title 'CPU Usage' `
-    -Value 45 -Unit '%' -IconPath 'C:\Icons\rocket_3d.png'
-
-# PNG icon on an info card
-Add-UICard -Step 'Details' -Name 'Info' -Title 'Server Info' `
-    -Content 'Details here' -IconPath 'C:\Icons\globe_3d.png'
-```
-
-### Where PNG Icons Are Supported
-
-| Cmdlet | Parameter | Description |
-|--------|-----------|-------------|
-| `Add-UIStep` | `-IconPath` | Sidebar navigation icons (Wizard, Dashboard, Workflow) |
-| `Add-UIMetricCard` | `-IconPath` | Metric card title icons |
-| `Add-UICard` | `-IconPath` | Info card title icons |
-| `Add-UIBanner` | `-IconPath` | Banner overlay icons |
-| `Add-UIBanner` | Carousel slide `IconPath` | Per-slide PNG icons in carousel banners |
-| `Set-UIBranding` | `-SidebarHeaderIcon` | Sidebar header logo (accepts file paths) |
-| `Set-UIBranding` | `-WindowTitleIcon` | Window title bar icon |
-
-### Automatic Fallback
-
-When `-IconPath` is specified, the PNG image takes priority. If the file is missing or cannot be loaded, the glyph icon (`-Icon`) is displayed instead. This means you can safely specify both:
+A glyph is given by its HTML entity code (`&#xE710;`) or, on a button, by a friendly name or code point. Glyphs
+are monochrome and follow the theme.
 
 ```powershell
-Add-UIStep -Name 'Config' -Title 'Configuration' `
-    -Icon '&#xE713;' `
-    -IconPath 'C:\Icons\gear_3d.png'
-# Shows PNG if file exists, falls back to gear glyph if not
+Add-UICanvasPage -Title 'Home' -Icon '&#xE80F;' -Layout VStack
+Add-UICanvasButton 'Refresh' -Icon refresh -Action { ... }
+Add-UICanvasIcon '&#xEB51;' -FontSize 28 -Foreground '#38BDF8'
 ```
 
-### Supported Formats
+## Image icons
+
+Use an image when colour and detail matter: a brand logo, a full-colour emoji, a product mark.
+
+```powershell
+New-PoshUICanvas -Title 'Ops' -Navigation Sidebar -SidebarHeaderIcon (Join-Path $PSScriptRoot 'logo.png')
+Add-UICanvasImage -Source (Join-Path $PSScriptRoot 'Icons\rocket_3d.png') -Width 48 -Height 48
+```
+
+### Supported formats
 
 - `.png` (recommended - supports transparency)
 - `.ico` (Windows icon format)
 - `.jpg` / `.jpeg`
 - `.bmp`
 
-### PNG Icons on Carousel Slides
+### Tips for image icons
 
-Carousel banners support per-slide PNG icons via the `IconPath` property in the slide hashtable. The icon appears beside the slide title and subtitle (default position: `Right`).
+- **Size**: 32x32 to 128x128 pixels; images are scaled to the size you give.
+- **Transparency**: use PNG with alpha so an icon reads on both light and dark themes.
+- **3D emoji**: Microsoft Fluent 3D emoji PNGs work well as colourful page and card icons.
+- **Icons8**: [Icons8](https://icons8.com) has a large library of high-quality PNG icons for dashboards and tools.
 
-```powershell
-$carouselItems = @(
-    @{
-        Title = 'Performance Dashboard'
-        Subtitle = 'Real-time system monitoring'
-        BackgroundColor = '#1B3A57'
-        IconPath = (Join-Path $PSScriptRoot 'Icons\graph_3d.png')
-    },
-    @{
-        Title = 'Gauge Controls'
-        Subtitle = 'Radial gauges at a glance'
-        BackgroundColor = '#DC2626'
-        IconPath = (Join-Path $PSScriptRoot 'Icons\stopwatch_3d.png')
-    }
-)
-
-# Wizard/Workflow: use -CarouselItems
-Add-UIBanner -Step 'Overview' -CarouselItems $carouselItems -AutoRotate $true
-
-# Dashboard: use -CarouselSlides (requires -Title)
-Add-UIBanner -Step 'Overview' -Title 'Dashboard' -CarouselSlides $carouselItems -AutoRotate $true
-```
-
-Additional per-slide icon properties:
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `IconPath` | String | `''` | Path to PNG/ICO file |
-| `IconSize` | Integer | `64` | Icon width/height in pixels |
-| `IconColor` | String | `#40FFFFFF` | Tint color (glyph icons only) |
-| `IconPosition` | String | `Right` | Position: `Left` or `Right` |
-
-### Tips for PNG Icons
-
-- **Size**: 32x32 to 128x128 pixels recommended; icons are scaled automatically
-- **Transparency**: Use PNG with alpha transparency for best results on both light and dark themes
-- **3D Emoji**: Microsoft Fluent 3D emoji PNGs work great as colorful step and card icons
-- **Icons8**: [Icons8](https://icons8.com) provides a large library of high-quality PNG icons suitable for dashboards and tools
-
-## Glyph Icons: How to Use
-
-Icons are specified using their HTML entity code. You can apply them to:
-- **Steps**: In the sidebar navigation via `-Icon`.
-- **Header**: In the branding section.
-- **Cards**: In banners, visualization cards, and script cards.
-
-## Common Icons
+## Common glyphs
 
 | Icon | Glyph | Code | Description |
 |------|-------|------|-------------|
-| **Home** | &#xE8BC; | `&#xE8BC;` | Landing or welcome steps |
+| **Home** | &#xE8BC; | `&#xE8BC;` | Landing or welcome pages |
 | **Settings** | &#xE713; | `&#xE713;` | Configuration or setup |
 | **User** | &#xE77B; | `&#xE77B;` | User accounts or permissions |
 | **Server** | &#xEB51; | `&#xEB51;` | Infrastructure or hosts |
@@ -126,19 +68,14 @@ Icons are specified using their HTML entity code. You can apply them to:
 | **Success** | &#xE73E; | `&#xE73E;` | Completion or healthy state |
 | **Warning** | &#xE7BA; | `&#xE7BA;` | Alerts or important notices |
 | **Error** | &#xE783; | `&#xE783;` | Failures or critical issues |
-
-## Dashboard-Specific Icons
-
-| Icon | Glyph | Code | Description |
-|------|-------|------|-------------|
 | **CPU** | &#xE7C4; | `&#xE7C4;` | Processor metrics |
 | **RAM** | &#xE8B7; | `&#xE8B7;` | Memory metrics |
 | **Storage** | &#xEDA2; | `&#xEDA2;` | Disk space or I/O |
 | **Globe** | &#xE12B; | `&#xE12B;` | Web or public traffic |
 
-## Finding More Icons
+## Finding more icons
 
-You can find the full list of available icons and their codes on the [Microsoft Segoe MDL2 Assets documentation](https://docs.microsoft.com/en-us/windows/uwp/design/style/segoe-ui-symbol-font).
+The full list of glyphs and their codes is in the [Microsoft Segoe MDL2 Assets documentation](https://docs.microsoft.com/en-us/windows/uwp/design/style/segoe-ui-symbol-font).
 
 ::: tip
 When browsing the Microsoft documentation, take the **Unicode hex value** (e.g., `E710`) and wrap it in the HTML entity format: `&#x<VALUE>;` (e.g., `&#xE710;`).

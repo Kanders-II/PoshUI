@@ -103,7 +103,8 @@ Get-UICanvasValue <name>                          Set-UICanvasValue <name> <v> [
 Set-UICanvasProperty <name> <prop> <v> [-Quiet]   # Enabled/Visible/Foreground/Background/Source/Spin/ItemsSource/AppendLine/...
 Show-UICanvasPage <pageTitle|index>               Submit-UICanvas
 Lock-UICanvasNavigation / Unlock-UICanvasNavigation
-Start-UICanvasAsync { }                            # background work
+Start-UICanvasAsync { } [-Name][-Label][-PassThru]  # background job (text to a fresh runspace; results via Set-UICanvas*)
+Get-UICanvasAsync / Stop-UICanvasAsync <name>     # list / cooperative stop; a control's -Async job is named after it
 Show-UICanvasToast  -Message <s> [-Severity info|success|warning|error] [-Duration <ms>]
 Show-UICanvasDialog -Message <s> [-Title][-Prompt][-DefaultValue][-OkLabel][-CancelLabel]   # ->text/$true/$null
 Show-UICanvasFlyout [-Target <name>] [-Items <s[]>] [-Title][-Message] [-Placement Bottom|Top|Left|Right|Mouse]  # ->item/$null

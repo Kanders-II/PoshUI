@@ -10,6 +10,5 @@ namespace Launcher.ViewModels
         public List<WizardStep> WizardSteps { get; set; } = new List<WizardStep>();
         public WizardBranding Branding { get; set; }
         public string SidebarHeaderIconOrientation { get; set; }
-        public string ScriptBody { get; set; }
     }
 }

@@ -29,41 +29,73 @@ if ($sig.Status -eq 'Valid') {
 - **Trust**: Windows SmartScreen and antivirus software recognize signed executables
 - **Compliance**: Meets enterprise security policies requiring signed code
 
+## The engine's signature
+
+- **At import** the module checks the engine it would launch and warns once when it is not the signed build
+  (`POSHUI_SKIP_SIGCHECK=1` silences it for a build you made yourself).
+- **At startup** the engine checks its own Authenticode signature. `POSHUI_SIGNATURE_MODE` decides what happens:
+  `Disabled` (the default in debug builds) skips it, `Warn` (the default in release builds) logs it, and
+  `Enforce` refuses to start unsigned. At strict trust an unsigned engine is also written to the audit log.
+- **Apps** made with `New-PoshUIApp` are byte-for-byte copies of the signed engine, so they carry its signature.
+
 ## Execution Model
 
-### PowerShell Execution
+### Where code runs
 
-PoshUI executes PowerShell scripts in isolated runspaces with the following security characteristics:
+- **The trust boundary is whoever runs the script.** `-Action`, `-OnChange`, `-Refresh` and async blocks run
+  in-process with the script's own rights; so does `Add-UICanvasXaml` markup, which WPF can use to create objects.
+  Never build an action or island markup from text a user or a file supplied.
+- **The gate**: actions share one runspace, one at a time. Variables persist from one action to the next.
+- **The async lane**: each `-Async` action or `Start-UICanvasAsync` job gets a fresh runspace. It sees none of the
+  gate's variables; results come back only through the runtime cmdlets.
+- **User context**: everything runs with the permissions of the user who started the app. PoshUI never elevates
+  on its own; an app asks for administrator rights (UAC) only when its `.app.json` sets `RequireAdmin`.
 
-- **Isolated Sessions**: Each script execution runs in its own PowerShell runspace
-- **No Persistent State**: Scripts cannot access variables or state from other executions
-- **User Context**: Scripts run with the permissions of the user who launched PoshUI
-- **No Elevation**: PoshUI does not automatically elevate privileges
+### What the engine accepts
 
-### Script Validation
+- **A definition, not a script**: the engine takes a `.json` definition only (local path, no UNC share, under
+  10 MB). It reads it with its own bounded parser (nesting 64), and bad input fails with a typed error that names
+  its position; nothing in it runs until the user triggers an action.
+- **Generated code is escaped**: every value the module bakes into an action (a `-NavigateTo` title, a wizard
+  `-Next`, a picker caption) arrives as one string constant. A composite cmdlet's `-Name` may not contain a quote
+  or a line break.
 
-When you provide scripts to PoshUI:
+### Strict trust (opt-in)
 
-1. **AST Parsing**: Scripts are parsed using PowerShell's Abstract Syntax Tree parser
-2. **Parameter Discovery**: Only parameter definitions are extracted for UI generation
-3. **No Pre-Execution**: Scripts are not executed until the user explicitly triggers them
-4. **User Confirmation**: ScriptCards require user interaction before execution
+`POSHUI_TRUST=strict` in the environment, or `"Trust": "Strict"` in an app's `.app.json` (either is enough; the
+environment can tighten, never loosen):
+
+- island markup that can reach code (`x:Code`, `ObjectDataProvider`, `clr-namespace:`, `x:FactoryMethod`,
+  `x:Static`) is refused with a chip and written to the audit log; at default trust it is built with a warning
+  in the engine log;
+- island and markdown `-Path` reads must stay inside the app's folder (app mode);
+- the reflection fallback of `Set-UICanvasProperty` (setting any public property by name) is off;
+- an unsigned engine is audited.
+
+Strict also refuses a legitimate `xmlns:sys="clr-namespace:System..."` island, which is why it is opt-in.
 
 ## Data Handling
 
-### Input Validation
+### Secrets
 
-- **Type Safety**: Parameters are validated against their declared types
-- **Attribute Validation**: PowerShell validation attributes (`[ValidateSet]`, `[ValidateRange]`, etc.) are enforced
-- **Mandatory Fields**: Required parameters are enforced before script execution
-- **Path Validation**: File and folder paths are validated for existence when appropriate
+- Password fields travel DPAPI-protected (current user) in the result and arrive as `SecureString`. A corrupt
+  token yields an empty `SecureString`, never the token text.
+- The definition never carries a password value, logs record control names and never values, and the test probe
+  masks password fields.
 
-### Data Storage
+### Files on disk
 
-- **No Persistent Storage**: PoshUI does not store user input or script results
-- **Temporary Files**: Generated scripts are written to `$env:TEMP` and cleaned up after execution
-- **Memory Only**: UI state and data exist only in memory during runtime
-- **No Telemetry**: PoshUI does not collect or transmit usage data
+- The definition the module writes to `%TEMP%\PoshUI` has a random name and an ACL naming the current user
+  alone; the folder has inheritance off. The engine writes the result file, the test probe and a workflow's
+  resume state the same way.
+- An app made with `New-PoshUIApp` hands the definition over in-process: no definition or result file is
+  written at all.
+- The definition and result files are removed when the window closes; files older than a day left by a crashed
+  run are swept at the next launch.
+
+### Telemetry
+
+- **No telemetry**: PoshUI does not collect or transmit usage data.
 
 ## Network Security
 
@@ -107,7 +139,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 ### For Script Authors
 
-1. **Validate Input**: Use PowerShell validation attributes on parameters
+1. **Validate Input**: Gate pages with `Add-UICanvasWizardNav -Require -Validate`, and check again in the action that uses the value
 2. **Least Privilege**: Don't require admin rights unless absolutely necessary
 3. **Error Handling**: Use try/catch blocks to handle errors gracefully
 4. **Logging**: Log actions for audit trails when appropriate
@@ -115,11 +147,12 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 ### For IT Administrators
 
-1. **Code Review**: Review scripts before deploying them in ScriptCards
+1. **Code Review**: Review an app's scripts (and any XAML islands it loads) before you deploy it
 2. **Access Control**: Use NTFS permissions to control who can run PoshUI scripts
 3. **Audit Logging**: Enable PowerShell script block logging for audit trails
 4. **Network Isolation**: Deploy PoshUI tools on appropriate network segments
 5. **Regular Updates**: Keep PoshUI updated to receive security improvements
+6. **Strict Trust**: Set `"Trust": "Strict"` for an app that renders markup or files it does not author
 
 ### For End Users
 
@@ -142,8 +175,8 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 ### What PoshUI DOES Do
 
 - ✅ Executes PowerShell scripts with user's current permissions
-- ✅ Validates input before passing to scripts
-- ✅ Isolates script executions in separate runspaces
+- ✅ Validates the definition before rendering it, and escapes every value it bakes into code
+- ✅ Runs background jobs in their own runspaces, apart from the actions' shared one
 - ✅ Provides a signed, trusted executable
 - ✅ Respects Windows security policies and execution policies
 - ✅ Operates transparently with no hidden functionality

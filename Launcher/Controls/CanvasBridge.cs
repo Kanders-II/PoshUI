@@ -22,7 +22,7 @@ namespace Launcher.Controls
     /// Show-UICanvasPage / Submit-UICanvas cmdlets to in-app Action/OnChange scriptblocks. UI mutations
     /// marshal onto the WPF Dispatcher; scriptblocks run off-thread, serialized.
     /// </summary>
-    public class CanvasBridge
+    public partial class CanvasBridge
     {
         private readonly UiGate _ui;
 
@@ -119,6 +119,9 @@ namespace Launcher.Controls
         public Action<string> PageNavigator;
         /// <summary>Set by the host: called after Submit writes its result (e.g. close the window).</summary>
         public Action Submitter;
+        /// <summary>Where Submit delivers the values (as the JSON the result file would hold) when the definition
+        /// came in as an object (app mode, 2.0). Null: the result file beside the definition file.</summary>
+        public Action<string> ResultSink;
         /// <summary>Set by the host: enable/disable the no-backtracking navigation lock.</summary>
         public Action<bool> NavLocker;
 
@@ -135,7 +138,9 @@ function Unlock-UICanvasNavigation { $__PoshUICanvasBridge.SetNavLock($false) }
 function Select-UICanvasFolder { param([string]$Description) $__PoshUICanvasBridge.SelectFolder($Description) }
 function Select-UICanvasFile { param([string]$Title,[string]$Filter) $__PoshUICanvasBridge.SelectFile($Title,$Filter) }
 function Set-UICanvasAnimate { param([Parameter(Mandatory,Position=0)][string]$Name,[Parameter(Mandatory,Position=1)][string]$Property,[Parameter(Position=2)][double]$To,$From,[double]$Duration=250,[string]$Easing='CubicOut') $__PoshUICanvasBridge.Animate($Name,$Property,$To,$From,$Duration,$Easing) }
-function Start-UICanvasAsync { param([Parameter(Mandatory,Position=0)][scriptblock]$Script) $__PoshUICanvasBridge.RunAsync($Script.ToString()) }
+function Start-UICanvasAsync { param([Parameter(Mandatory,Position=0)][scriptblock]$Script,[string]$Name,[string]$Label,[switch]$PassThru) $j = $__PoshUICanvasBridge.RunAsync($Script.ToString(),$Name,$Label,$null); if ($PassThru) { $j } }
+function Stop-UICanvasAsync { param([Parameter(Mandatory,Position=0)][string]$Name) [void]$__PoshUICanvasBridge.StopAsync($Name) }
+function Get-UICanvasAsync { $__PoshUICanvasBridge.GetAsyncJobs() }
 function Show-UICanvasToast { param([Parameter(Mandatory,Position=0)][string]$Message,[string]$Severity='info',[int]$Duration=3000) $__PoshUICanvasBridge.Toast($Message,$Severity,$Duration) }
 function Show-UICanvasDialog { param([Parameter(Mandatory,Position=0)][string]$Message,[string]$Title='Confirm',[switch]$Prompt,[string]$DefaultValue='',[string]$OkLabel='OK',[string]$CancelLabel='Cancel') $__PoshUICanvasBridge.Dialog($Message,$Title,[bool]$Prompt,$DefaultValue,$OkLabel,$CancelLabel) }
 function Show-UICanvasFlyout { param([string]$Target,[string[]]$Items,[string]$Title,[string]$Message,[ValidateSet('Bottom','Top','Left','Right','Mouse')][string]$Placement='Bottom') $__PoshUICanvasBridge.Flyout($Target,$Placement,$Title,$Message,[string[]]$Items) }
@@ -196,6 +201,7 @@ $InformationPreference = 'Continue'
                 var el = kv.Value.Element;
                 var dgp = el as DataGrid ?? FindItemsControl(el) as DataGrid;   // grid may be wrapped (empty-state overlay)
                 if (dgp != null) summary = "rows=" + (dgp.Items != null ? dgp.Items.Count : 0);
+                else if (kv.Value.Def != null && string.Equals(kv.Value.Def.Type, "Password", StringComparison.OrdinalIgnoreCase)) summary = "***";   // never the text
                 else if (kv.Value.GetValue != null) { var v = kv.Value.GetValue(); summary = v == null ? "" : Str(v); if (summary.Length > 40) summary = summary.Substring(0, 40); }
                 else summary = el != null ? el.GetType().Name : "";
                 if (!first) sb.Append(",");
@@ -203,7 +209,7 @@ $InformationPreference = 'Continue'
                 sb.Append("\"").Append(kv.Key.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append("\":\"").Append((summary ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ").Replace("\r", " ")).Append("\"");
             }
             sb.Append("}");
-            System.IO.File.WriteAllText(path, sb.ToString());
+            Launcher.Services.SecureFile.WriteUserOnly(path, sb.ToString());
             LoggingService.Info("Canvas probe written: " + _byName.Count + " controls -> " + path, component: "CanvasBridge");
         }
 
@@ -226,7 +232,7 @@ $InformationPreference = 'Continue'
             // Reactive state: seed from StateInit, register watchers, and wire -Bind controls.
             if (cc.Def != null)
             {
-                if (string.Equals(cc.Def.Type, "StateInit", StringComparison.OrdinalIgnoreCase)) SeedState(PropStr(cc, "StateJson"));
+                if (string.Equals(cc.Def.Type, "StateInit", StringComparison.OrdinalIgnoreCase)) SeedState(PropAny(cc, "State") ?? (object)PropStr(cc, "StateJson"));
                 else if (string.Equals(cc.Def.Type, "StateWatcher", StringComparison.OrdinalIgnoreCase))
                 {
                     string wk = PropStr(cc, "Key");
@@ -381,6 +387,14 @@ $InformationPreference = 'Continue'
             };
         }
 
+        /// <summary>The raw value under a Properties key (an object since 2.0), or null.</summary>
+        private static object PropAny(CanvasControl cc, string key)
+        {
+            object v;
+            if (cc.Def != null && cc.Def.Properties != null && cc.Def.Properties.TryGetValue(key, out v)) return v;
+            return null;
+        }
+
         private static string PropStr(CanvasControl cc, string key)
         {
             object v;
@@ -422,6 +436,15 @@ $InformationPreference = 'Continue'
             bool clicked = string.Equals(eventName, "Clicked", StringComparison.OrdinalIgnoreCase);
             string script = clicked ? cc.Def.Action : cc.Def.OnChange;
             if (string.IsNullOrWhiteSpace(script)) return;
+            // -Async (2.0): the control's script runs as a job of the control's name on the async lane, so the
+            // gate stays free; the control is disabled until the job ends and a second click while it runs is refused.
+            if (cc.Def.Async)
+            {
+                // The toasts call the job by the control's label, else its name, else (an unnamed watcher or shortcut) its type.
+                string label = !string.IsNullOrWhiteSpace(cc.Def.Label) ? cc.Def.Label : (name.StartsWith("__auto_", StringComparison.Ordinal) ? cc.Def.Type : name);
+                RunAsync(script, name, label, clicked ? cc : null);
+                return;
+            }
             // Disable the button while its click action runs (busy state; prevents double-fire).
             RunScriptAsync(script, name + "." + eventName, clicked ? cc : null);
         }
@@ -434,6 +457,7 @@ $InformationPreference = 'Continue'
             Task.Run(() =>
             {
                 if (!_gate.Wait(0)) { _gate.Wait(); }   // serialize: one pipeline at a time
+                string firstError = null;
                 try
                 {
                     using (var ps = PowerShell.Create())
@@ -443,27 +467,28 @@ $InformationPreference = 'Continue'
                         ps.Streams.Error.DataAdded += (s, e) =>
                         {
                             var col = s as PSDataCollection<ErrorRecord>;
-                            if (col != null && e.Index < col.Count)
-                                LoggingService.Warn("[" + label + "] " + col[e.Index], component: "CanvasBridge");
+                            if (col == null || e.Index >= col.Count) return;
+                            var text = col[e.Index].ToString();
+                            if (firstError == null) firstError = text;
+                            LoggingService.Warn("[" + label + "] " + text, component: "CanvasBridge");
                         };
                         ps.Invoke();
                         LoggingService.Info("Canvas action ran: " + label, component: "CanvasBridge");
                     }
                 }
-                catch (Exception ex) { LoggingService.Error("Canvas action '" + label + "' failed: " + ex.Message, component: "CanvasBridge"); }
+                catch (Exception ex) { LoggingService.Error("Canvas action '" + label + "' failed: " + ex.Message, component: "CanvasBridge"); if (firstError == null) firstError = ex.Message; }
                 finally
                 {
                     _gate.Release();
                     if (busyControl != null && busyControl.Element != null)
                         _ui.BeginInvoke((Action)(() => { busyControl.Element.IsEnabled = true; }));   // re-enable after action
                 }
+                // An action's first error reaches the operator (2.0), not only the log file.
+                if (firstError != null && !_disposed) { try { Toast(label + ": " + firstError, "error", 6000); } catch { } }
             });
         }
 
         private volatile bool _disposed;
-
-        /// <summary>In-flight Start-UICanvasAsync pipelines, so Shutdown can stop them.</summary>
-        private readonly List<PowerShell> _asyncPipelines = new List<PowerShell>();
 
         /// <summary>
         /// Tears the runtime down when the window closes. Ordering matters here, and the whole
@@ -500,9 +525,7 @@ $InformationPreference = 'Continue'
 
             // Stop background pipelines rather than waiting for them. A provisioning run can be
             // hours long; the window is gone and nothing can consume its output.
-            PowerShell[] running;
-            lock (_asyncPipelines) running = _asyncPipelines.ToArray();
-            foreach (var ps in running) { try { ps.Stop(); } catch { } }
+            int stoppedJobs = StopAllAsync();
 
             // Runspace.Close() BLOCKS until in-flight pipelines finish, so it must not run on the
             // UI thread: a pipeline waiting on a UI marshal while the UI thread waits on Close()
@@ -519,7 +542,7 @@ $InformationPreference = 'Continue'
                     LoggingService.Warn("Canvas runspace did not close within 3s; abandoning it.", component: "CanvasBridge");
             }
 
-            LoggingService.Info("CanvasBridge shut down (gate closed, " + running.Length +
+            LoggingService.Info("CanvasBridge shut down (gate closed, " + stoppedJobs +
                 " async pipeline(s) stopped, timers stopped, runspace disposed).", component: "CanvasBridge");
 
             ArmExitWatchdog();
@@ -643,6 +666,12 @@ $InformationPreference = 'Continue'
                         {
                             // Escape-hatch fallback: set any public CLR property by name (e.g. ItemsSource on a
                             // raw XAML DataGrid spliced in via Add-UICanvasXaml). Case-insensitive; best-effort convert.
+                            // Off at strict trust: a property set by name on any element is more than a definition should reach.
+                            if (!Launcher.Services.TrustPolicy.AllowReflectionProperties)
+                            {
+                                Diag("Set-UICanvasProperty: '" + property + "' on '" + name + "' needs the reflection fallback, which strict trust turns off.");
+                                break;
+                            }
                             try
                             {
                                 var prop = el.GetType().GetProperty(property,
@@ -778,45 +807,6 @@ $InformationPreference = 'Continue'
             if (n.StartsWith("quad")) return new System.Windows.Media.Animation.QuadraticEase { EasingMode = mode };
             if (n.StartsWith("sine")) return new System.Windows.Media.Animation.SineEase { EasingMode = mode };
             return new System.Windows.Media.Animation.CubicEase { EasingMode = mode };   // default
-        }
-
-        // ── Async (non-blocking) ─────────────────────────────────────────────────────
-        /// <summary>Runs a scriptblock on its OWN runspace + thread (not the gated UI runspace) so long work
-        /// doesn't freeze the UI. The injected runtime cmdlets still marshal updates back to the UI thread.</summary>
-        public void RunAsync(string script)
-        {
-            if (_disposed) return;   // window is closing; don't start new background work
-            Task.Run(() =>
-            {
-                Runspace rs = null;
-                try
-                {
-                    rs = RunspaceFactory.CreateRunspace();
-                    rs.ApartmentState = ApartmentState.STA;
-                    rs.ThreadOptions = PSThreadOptions.ReuseThread;   // runspace owns its own STA thread (we're on an MTA Task thread)
-                    rs.Open();
-                    rs.SessionStateProxy.SetVariable("__PoshUICanvasBridge", this);
-                    using (var ps = PowerShell.Create())
-                    {
-                        ps.Runspace = rs;
-                        ps.AddScript(Bootstrap + "\n" + script);
-                        // Tracked so Shutdown can stop it. These pipelines are the long ones -
-                        // a provisioning run is minutes to hours - and left untracked they keep
-                        // executing (and calling back into a dead dispatcher) after the window
-                        // has gone, which is what kept the process alive.
-                        lock (_asyncPipelines) _asyncPipelines.Add(ps);
-                        try
-                        {
-                            ps.Invoke();
-                            if (ps.HadErrors)
-                                foreach (var er in ps.Streams.Error) Diag("Start-UICanvasAsync error: " + er.ToString());
-                        }
-                        finally { lock (_asyncPipelines) _asyncPipelines.Remove(ps); }
-                    }
-                }
-                catch (Exception ex) { Diag("Start-UICanvasAsync failed: " + ex.Message); }
-                finally { try { if (rs != null) { rs.Close(); rs.Dispose(); } } catch { } }
-            });
         }
 
         // ── Toasts & dialogs ─────────────────────────────────────────────────────────
@@ -1096,7 +1086,7 @@ $InformationPreference = 'Continue'
             {
                 CanvasControl tmpl;
                 if (!_byName.TryGetValue(name ?? "", out tmpl) || tmpl.Def == null) { Diag("Show-UICanvasWindow: no window named '" + name + "'."); return; }
-                var root = DeserializeControl(PropStr(tmpl, "ContentJson"));
+                var root = Launcher.Services.DefinitionReader.MapControl(PropAny(tmpl, "Content") ?? (object)PropStr(tmpl, "ContentJson"));
                 if (root == null) return;
                 CanvasControl cc;
                 try { cc = CanvasControlFactory.Build(root, (n, ev) => RunEvent(n, ev)); }
@@ -1283,19 +1273,6 @@ $InformationPreference = 'Continue'
             return string.Equals(s, "True", StringComparison.OrdinalIgnoreCase) || s == "1";
         }
 
-        private static Launcher.Models.UIControlJson DeserializeControl(string json)
-        {
-            if (string.IsNullOrWhiteSpace(json)) return null;
-            try
-            {
-                var settings = new System.Runtime.Serialization.Json.DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true };
-                var ser = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Launcher.Models.UIControlJson), settings);
-                using (var ms = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
-                    return (Launcher.Models.UIControlJson)ser.ReadObject(ms);
-            }
-            catch { return null; }
-        }
-
         /// <summary>Registers a page's control trees for one visit. The page view is rebuilt on every visit, so
         /// everything that ticks or listens on the page's behalf - refresh and clock timers, state bindings,
         /// state watchers, keyboard shortcuts - is released from the previous visit first. Without that every
@@ -1384,12 +1361,14 @@ $InformationPreference = 'Continue'
         public void SetState(string name, object value) { _ui.Invoke((Action)(() => SetStateCore(name ?? "", value, null))); }
         public object GetState(string name) { return _ui.Invoke((Func<object>)(() => { object v; return _state.TryGetValue(name ?? "", out v) ? v : null; })); }
 
-        private void SeedState(string json)
+        private void SeedState(object state)
         {
-            if (string.IsNullOrWhiteSpace(json)) return;
+            if (state == null) return;
             try
             {
-                var d = CanvasControlFactory.MiniJson.Parse(json) as System.Collections.IDictionary;
+                var text = state as string;
+                if (text != null && string.IsNullOrWhiteSpace(text)) return;
+                var d = (text != null ? Launcher.Services.MiniJson.Parse(text) : state) as System.Collections.IDictionary;
                 // Initial values only: a key another page set, or this page set on an earlier visit, keeps its
                 // value. Re-seeding on every visit emptied a grid's rows and dropped a focus handed over from
                 // another page.
@@ -1779,10 +1758,16 @@ $InformationPreference = 'Continue'
             {
                 var values = CollectValues();
                 ProtectSecrets(values);   // DPAPI-protect password-typed fields so they aren't plaintext at rest
-                if (!string.IsNullOrEmpty(_definitionPath))
+                var sink = ResultSink;
+                if (sink != null)
+                {
+                    sink(ToJson(values));
+                    LoggingService.Info("Canvas submitted: " + values.Count + " values -> in-process result", component: "CanvasBridge");
+                }
+                else if (!string.IsNullOrEmpty(_definitionPath))
                 {
                     var resultPath = System.IO.Path.ChangeExtension(_definitionPath, ".result.json");
-                    System.IO.File.WriteAllText(resultPath, ToJson(values));
+                    Launcher.Services.SecureFile.WriteUserOnly(resultPath, ToJson(values));   // readable by this user only
                     LoggingService.Info("Canvas submitted: " + values.Count + " values -> " + resultPath, component: "CanvasBridge");
                 }
             }

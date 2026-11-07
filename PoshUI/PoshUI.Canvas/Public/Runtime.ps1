@@ -43,8 +43,46 @@ function Set-UICanvasAnimate {
     Write-Warning "Set-UICanvasAnimate runs only inside a canvas action (in the running app)."
 }
 function Start-UICanvasAsync {
-    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][scriptblock]$Script)
+    <#
+    .SYNOPSIS
+    Runs a scriptblock as a background job: its own runspace and thread, so the UI and the gated actions stay
+    responsive. Runtime only (inside an action, hook or job).
+    .DESCRIPTION
+    The contract (the same for a control's -Async):
+      - The block travels as TEXT to a fresh runspace. It sees none of the action runspace's variables, no
+        closures, no $using:. Bake values in with [scriptblock]::Create or read them with Get-UICanvasState /
+        Get-UICanvasValue inside the job.
+      - Results come back only through Set-UICanvasState, Set-UICanvasValue and Set-UICanvasProperty.
+      - One job per -Name: a second start while it runs is refused with a toast. Unnamed jobs are unique.
+      - Errors never vanish: every error record is logged, and the first one is toasted.
+      - Stop-UICanvasAsync is cooperative (interrupts Start-Sleep and cmdlets, not a process the job started);
+        closing the window stops every job the same way, without waiting.
+    .PARAMETER Name
+    The job's name, for Stop-UICanvasAsync and Get-UICanvasAsync, and for the one-at-a-time rule.
+    .PARAMETER Label
+    What the toasts call the job (default: its name).
+    .PARAMETER PassThru
+    Return the job's name (null when the start was refused).
+    #>
+    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][scriptblock]$Script, [string]$Name, [string]$Label, [switch]$PassThru)
     Write-Warning "Start-UICanvasAsync runs only inside a canvas action (in the running app)."
+}
+function Stop-UICanvasAsync {
+    <#
+    .SYNOPSIS
+    Asks a background job (Start-UICanvasAsync -Name, or a control's -Async job, named after the control) to stop.
+    Cooperative: returns at once; the job ends at its next interruptible point. Runtime only.
+    #>
+    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][string]$Name)
+    Write-Warning "Stop-UICanvasAsync runs only inside a canvas action (in the running app)."
+}
+function Get-UICanvasAsync {
+    <#
+    .SYNOPSIS
+    The running background jobs, oldest first: Name, Label, Started (UTC), Seconds, Stopping. Runtime only.
+    #>
+    [CmdletBinding()] param()
+    Write-Warning "Get-UICanvasAsync runs only inside a canvas action (in the running app)."
 }
 function Show-UICanvasToast {
     [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][string]$Message, [string]$Severity = 'info', [int]$Duration = 3000)

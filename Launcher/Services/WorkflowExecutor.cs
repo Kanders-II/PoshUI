@@ -1073,7 +1073,7 @@ namespace Launcher.Services
                 sb.AppendLine("  }");
                 sb.AppendLine("}");
 
-                System.IO.File.WriteAllText(statePath, sb.ToString(), System.Text.Encoding.UTF8);
+                SecureFile.WriteUserOnly(statePath, sb.ToString());   // the resume state can carry workflow data: this user only
 
                 LoggingService.Info(string.Format("Workflow state saved to: {0}", statePath), component: "WorkflowExecutor");
                 WorkflowLogService.LogRebootRequest(_rebootReason ?? "Reboot requested");

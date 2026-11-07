@@ -388,6 +388,7 @@ New-PoshUIApp -Config .\MyApp.app.json -Destination D:\Out\MyApp
 | `Script` | **Required.** The `.ps1` to run |
 | `Arguments` | Always passed to the script. Anything typed after the exe name is added after them (`MyApp.exe -Live`) |
 | `RequireAdmin` | Ask for administrator rights (UAC) before running |
+| `Trust` | `"Strict"` to refuse island markup that can reach code, keep `-Path` reads inside the app folder and turn the reflection fallback off (default: `"Default"`); see the Canvas reference, "Security / trust model" |
 | `Icon` | `.ico` or square `.png`. Used for the window/taskbar and for shortcuts - and, with `-StampIcon`, the exe file itself |
 | `LogDirectory` | Where the launcher and the app's script log go. Default: `logs` beside the exe. If that folder cannot be written (a read-only install), the launcher uses `%LOCALAPPDATA%\PoshUI\<Name>\logs` |
 | `Shortcuts` | What `MyApp.exe --create-shortcuts` makes: `Desktop` or `StartMenu` (optional `Folder`, `Arguments`) |

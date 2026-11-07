@@ -1294,11 +1294,11 @@ namespace Launcher.Controls
         private static List<ChartSeries> ParseChartSeries(UIControlJson c)
         {
             var outp = new List<ChartSeries>();
-            string dj = PStr(c, "DatasetsJson");
-            if (!string.IsNullOrWhiteSpace(dj))
+            var datasets = Items(c, "Datasets");
+            if (datasets.Count > 0)
             {
                 int idx = 0;
-                foreach (var o in JsonList(c, "DatasetsJson"))
+                foreach (var o in datasets)
                 {
                     var d = o as IDictionary<string, object>; if (d == null) continue;
                     var vals = new List<double>();
@@ -1634,7 +1634,7 @@ namespace Launcher.Controls
 
             // Right: action icon buttons
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var o in JsonList(c, "ActionsJson"))
+            foreach (var o in Items(c, "Actions"))
             {
                 var d = o as System.Collections.IDictionary; if (d == null) continue;
                 string evt = Str(DictGet(d, "evt")), img = Str(DictGet(d, "image")), icon = Str(DictGet(d, "icon")), tip = Str(DictGet(d, "tooltip"));
@@ -1652,7 +1652,7 @@ namespace Launcher.Controls
             // Centre: nav links (fills)
             var center = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             string active = PStr(c, "Active");
-            foreach (var o in JsonList(c, "LinksJson"))
+            foreach (var o in Items(c, "Links"))
             {
                 var d = o as System.Collections.IDictionary; if (d == null) continue;
                 string text = Str(DictGet(d, "text")), evt = Str(DictGet(d, "evt"));
@@ -1683,7 +1683,7 @@ namespace Launcher.Controls
             string leftText = PStr(c, "LeftText");
             if (!string.IsNullOrEmpty(leftText)) { var t = new TextBlock { Text = leftText, FontSize = 11, VerticalAlignment = VerticalAlignment.Center }; t.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryForegroundBrush"); DockPanel.SetDock(t, Dock.Left); bar.Children.Add(t); }
             var right = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var o in JsonList(c, "LinksJson"))
+            foreach (var o in Items(c, "Links"))
             {
                 var d = o as System.Collections.IDictionary; if (d == null) continue;
                 string text = Str(DictGet(d, "text")), evt = Str(DictGet(d, "evt"));
@@ -2028,7 +2028,7 @@ namespace Launcher.Controls
                 foreach (var col in cols)
                     dg.Columns.Add(new DataGridTextColumn { Header = col, Binding = new System.Windows.Data.Binding(col), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = CanvasDataGrid.StarMin });
             }
-            var items = ItemsToView(JsonList(c, "ItemsJson")) as System.Collections.IEnumerable;
+            var items = ItemsToView(Items(c, "Items")) as System.Collections.IEnumerable;
             if (items != null) dg.ItemsSource = items;
 
             // -Properties @{ SelectionMode = 'Multiple' }: Ctrl/Shift-click and Ctrl+A pick several rows, and the
@@ -2079,7 +2079,7 @@ namespace Launcher.Controls
             var tv = new TreeView { BorderThickness = new Thickness(0) };
             tv.SetResourceReference(Control.BackgroundProperty, "CardBackgroundBrush");
             tv.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
-            foreach (var n in JsonList(c, "NodesJson"))
+            foreach (var n in Items(c, "Nodes"))
                 tv.Items.Add(BuildTreeNode(n));
             if (cc != null)
             {
@@ -2184,8 +2184,16 @@ namespace Launcher.Controls
         {
             string md = PStr(c, "Text");
             string path = PStr(c, "Path");
-            if (string.IsNullOrEmpty(md) && !string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
-            { try { md = System.IO.File.ReadAllText(path); } catch { } }
+            if (string.IsNullOrEmpty(md) && !string.IsNullOrEmpty(path))
+            {
+                string why;
+                if (!Launcher.Services.TrustPolicy.IsPathAllowed(path, out why))
+                {
+                    Launcher.Services.AuditLogger.LogSecurityViolation("Markdown path refused", DescribeControl(c) + ": " + why);
+                    md = "**[Markdown refused]** " + why;
+                }
+                else if (System.IO.File.Exists(path)) { try { md = System.IO.File.ReadAllText(path); } catch { } }
+            }
             // Images named relative to the .md (![diagram](diagram.png)) are found beside it, not in the app's folder.
             // -Text markdown has no file, so its relative images resolve against an optional BasePath.
             string baseDir = PStr(c, "BasePath");
@@ -2377,7 +2385,7 @@ namespace Launcher.Controls
         private static FrameworkElement BuildMenu(UIControlJson c, Action<string, string> onEvent)
         {
             var menu = new Menu { Background = Brush(PStr(c, "Background")) ?? System.Windows.Media.Brushes.Transparent };
-            foreach (var o in JsonList(c, "ItemsJson"))
+            foreach (var o in Items(c, "Items"))
             {
                 var mi = BuildMenuItem(o, onEvent);
                 if (mi != null) menu.Items.Add(mi);
@@ -2421,76 +2429,36 @@ namespace Launcher.Controls
             return item;
         }
 
-        private static System.Collections.Generic.List<object> JsonList(UIControlJson c, string key)
+        /// <summary>The object a key holds (a list of dictionaries since 2.0), or the parse of the JSON text an older
+        /// module put under key + "Json". Both names count as read, so the lint stays quiet whichever the script used.
+        /// A value that cannot be read is logged with the control's name and yields nothing, never an exception.</summary>
+        private static System.Collections.Generic.List<object> Items(UIControlJson c, string key)
         {
             var outp = new System.Collections.Generic.List<object>();
             try
             {
-                string json = PStr(c, key);
-                if (string.IsNullOrWhiteSpace(json)) return outp;
-                var parsed = MiniJson.Parse(json);
-                if (parsed is System.Collections.IEnumerable en && !(parsed is string) && !(parsed is System.Collections.IDictionary))
+                object v = P(c, key);
+                if (v == null) { var json = PStr(c, key + "Json"); if (string.IsNullOrWhiteSpace(json)) return outp; v = Launcher.Services.MiniJson.Parse(json); }
+                else if (v is string) { var text = (string)v; if (string.IsNullOrWhiteSpace(text)) return outp; v = Launcher.Services.MiniJson.Parse(text); }
+                if (v is System.Collections.IEnumerable en && !(v is string) && !(v is System.Collections.IDictionary))
                     foreach (var o in en) outp.Add(o);
-                else if (parsed != null) outp.Add(parsed);
+                else if (v != null) outp.Add(v);
             }
-            catch { }
+            catch (Exception ex) { Launcher.Services.LoggingService.Warn("Control " + DescribeControl(c) + ": '" + key + "' could not be read: " + ex.Message, component: "CanvasControlFactory"); }
             return outp;
         }
 
-        /// <summary>Tiny self-contained JSON parser (System.Web.Extensions/JavaScriptSerializer pulls in System.Web,
-        /// which the dotnet-SDK net48 build can't resolve — MC1000 in the XAML compiler). Objects → case-insensitive
-        /// Dictionary&lt;string,object&gt;, arrays → List&lt;object&gt;, numbers → double.</summary>
-        internal static class MiniJson
+        /// <summary>The same for a single object (a window's content, a state table).</summary>
+        private static System.Collections.IDictionary Dict(UIControlJson c, string key)
         {
-            private const int MaxDepth = 64;   // guard against stack overflow from deeply nested / runaway JSON
-            public static object Parse(string s) { int i = 0; return Val(s, ref i, 0); }
-            private static object Val(string s, ref int i, int depth)
+            try
             {
-                if (depth > MaxDepth) throw new FormatException("JSON nesting too deep");
-                Ws(s, ref i); char c = s[i];
-                if (c == '{') return Obj(s, ref i, depth);
-                if (c == '[') return Arr(s, ref i, depth);
-                if (c == '"') return Str(s, ref i);
-                if (c == 't') { i += 4; return true; }
-                if (c == 'f') { i += 5; return false; }
-                if (c == 'n') { i += 4; return null; }
-                return Num(s, ref i);
+                object v = P(c, key);
+                if (v == null) { var json = PStr(c, key + "Json"); if (string.IsNullOrWhiteSpace(json)) return null; v = Launcher.Services.MiniJson.Parse(json); }
+                else if (v is string) v = Launcher.Services.MiniJson.Parse((string)v);
+                return v as System.Collections.IDictionary;
             }
-            private static System.Collections.Generic.Dictionary<string, object> Obj(string s, ref int i, int depth)
-            {
-                var d = new System.Collections.Generic.Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-                i++; Ws(s, ref i); if (s[i] == '}') { i++; return d; }
-                while (true) { Ws(s, ref i); string k = Str(s, ref i); Ws(s, ref i); i++; /* ':' */ d[k] = Val(s, ref i, depth + 1); Ws(s, ref i); if (s[i] == ',') { i++; continue; } i++; break; }
-                return d;
-            }
-            private static System.Collections.Generic.List<object> Arr(string s, ref int i, int depth)
-            {
-                var a = new System.Collections.Generic.List<object>();
-                i++; Ws(s, ref i); if (s[i] == ']') { i++; return a; }
-                while (true) { a.Add(Val(s, ref i, depth + 1)); Ws(s, ref i); if (s[i] == ',') { i++; continue; } i++; break; }
-                return a;
-            }
-            private static string Str(string s, ref int i)
-            {
-                var sb = new System.Text.StringBuilder(); i++;
-                while (s[i] != '"')
-                {
-                    char c = s[i++];
-                    if (c == '\\')
-                    {
-                        char e = s[i++];
-                        switch (e) { case 'n': sb.Append('\n'); break; case 't': sb.Append('\t'); break; case 'r': sb.Append('\r'); break; case 'b': sb.Append('\b'); break; case 'f': sb.Append('\f'); break; case 'u': sb.Append((char)Convert.ToInt32(s.Substring(i, 4), 16)); i += 4; break; default: sb.Append(e); break; }
-                    }
-                    else sb.Append(c);
-                }
-                i++; return sb.ToString();
-            }
-            private static object Num(string s, ref int i)
-            {
-                int start = i; while (i < s.Length && "-+.eE0123456789".IndexOf(s[i]) >= 0) i++;
-                double d; double.TryParse(s.Substring(start, i - start), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d); return d;
-            }
-            private static void Ws(string s, ref int i) { while (i < s.Length && char.IsWhiteSpace(s[i])) i++; }
+            catch (Exception ex) { Launcher.Services.LoggingService.Warn("Control " + DescribeControl(c) + ": '" + key + "' could not be read: " + ex.Message, component: "CanvasControlFactory"); return null; }
         }
 
         private static object DictGet(System.Collections.IDictionary d, string key)
@@ -2527,12 +2495,32 @@ namespace Launcher.Controls
         {
             string markup = PStr(c, "Markup");
             string path = PStr(c, "Path");
-            if (string.IsNullOrEmpty(markup) && !string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+            if (string.IsNullOrEmpty(markup) && !string.IsNullOrEmpty(path))
             {
-                try { markup = System.IO.File.ReadAllText(path); } catch { }
+                string why;
+                if (!Launcher.Services.TrustPolicy.IsPathAllowed(path, out why))
+                {
+                    Launcher.Services.AuditLogger.LogSecurityViolation("Island path refused", DescribeControl(c) + ": " + why);
+                    return new TextBlock { Text = "[Xaml refused] " + why, Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
+                }
+                if (System.IO.File.Exists(path)) { try { markup = System.IO.File.ReadAllText(path); } catch { } }
             }
             if (string.IsNullOrWhiteSpace(markup))
                 return new TextBlock { Text = "[Xaml: no -Markup or -Path]", Foreground = Brush("#F87171") };
+
+            // Markup that can reach code (x:Code, ObjectDataProvider, clr-namespace:, x:FactoryMethod, x:Static): the
+            // definition is the script's own output, so at default trust it is built with a warning in the log; at
+            // strict trust it is refused with a chip and audited. Checked before the parser ever sees it.
+            string finding = Launcher.Services.TrustPolicy.CheckIslandMarkup(markup);
+            if (finding != null)
+            {
+                if (Launcher.Services.TrustPolicy.IsStrict)
+                {
+                    Launcher.Services.AuditLogger.LogSecurityViolation("Island markup refused", DescribeControl(c) + " uses '" + finding + "'");
+                    return new TextBlock { Text = "[Xaml refused] the markup uses " + finding + " (strict trust)", Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
+                }
+                Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + " uses '" + finding + "': built at default trust, refused at strict (POSHUI_TRUST=strict)", component: "CanvasControlFactory");
+            }
 
             // Inject the WPF namespaces if the author didn't (so a bare <Grid>…</Grid> parses).
             if (markup.IndexOf("xmlns", StringComparison.OrdinalIgnoreCase) < 0)
@@ -3019,7 +3007,9 @@ namespace Launcher.Controls
             {
                 // Read by the module or the bridge rather than the factory, so silence is correct here.
                 "Markup", "Path", "StateJson", "StateFile", "ContentJson", "ActionsJson",
-                "DatasetsJson", "ItemsJson", "LinksJson", "NodesJson",
+                "DatasetsJson", "ItemsJson", "LinksJson", "NodesJson", "StepsJson",
+                // the same data as objects (2.0): read by the Items/Dict accessors, the bridge or the module
+                "Items", "Nodes", "Datasets", "Links", "Actions", "Content", "State", "Steps",
                 "Bind", "BindItems", "Key", "AutoStart", "LockNavigation", "Modal", "Topmost",
                 "Resizable", "NoScroll", "Position", "HideTitleBar", "TitleBarColor", "TitleBarText",
 
@@ -3057,7 +3047,7 @@ namespace Launcher.Controls
             var vm = new Launcher.ViewModels.WorkflowViewModel(PStr(c, "Title") ?? "Workflow", null);
             var expected = new List<int>();
             int order = 0;
-            foreach (var s in ParseWorkflowSteps(PStr(c, "StepsJson")))
+            foreach (var s in Launcher.Services.DefinitionReader.MapWorkflowSteps(P(c, "Steps") ?? (object)PStr(c, "StepsJson")))
             {
                 vm.AddTask(new Launcher.ViewModels.WorkflowTaskViewModel
                 {
@@ -3075,24 +3065,6 @@ namespace Launcher.Controls
             cc.Workflow = vm;
             cc.WorkflowExpectedSeconds = expected;
             return new Grid { Width = 0, Height = 0, Visibility = Visibility.Collapsed };   // invisible host
-        }
-
-        private static List<Launcher.Models.UIWorkflowStepJson> ParseWorkflowSteps(string json)
-        {
-            var list = new List<Launcher.Models.UIWorkflowStepJson>();
-            if (string.IsNullOrWhiteSpace(json)) return list;
-            try
-            {
-                var settings = new System.Runtime.Serialization.Json.DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true };
-                var ser = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(List<Launcher.Models.UIWorkflowStepJson>), settings);
-                using (var ms = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
-                {
-                    var parsed = ser.ReadObject(ms) as List<Launcher.Models.UIWorkflowStepJson>;
-                    if (parsed != null) list = parsed;
-                }
-            }
-            catch { }
-            return list;
         }
 
         private static DataTemplate WorkflowStepTemplate(bool compact)

@@ -2,156 +2,6 @@
 
 Common issues and solutions for PoshUI development.
 
-## Cards Not Showing in Dashboard
-
-### Symptom
-You add cards with `Add-UIMetricCard` or other card cmdlets, but they don't appear in the dashboard.
-
-### Diagnostic Steps
-
-1. **Verify the step name matches:**
-   ```powershell
-   # Check what steps exist
-   Get-PoshUIDashboard
-   
-   # Look for your step name in the output
-   ```
-
-2. **Verify cards were added:**
-   ```powershell
-   # Check if cards are in the step
-   Get-PoshUIDashboard -StepName 'YourStepName' -IncludeProperties
-   ```
-
-3. **Check for errors:**
-   ```powershell
-   # Run with verbose output
-   Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' -Value 100 -Verbose
-   ```
-
-### Common Causes
-
-**Wrong Step Name:**
-```powershell
-# ❌ Wrong - step name doesn't match
-Add-UIStep -Name 'Dashboard' -Title 'Dashboard' -Order 1
-Add-UIMetricCard -Step 'DashBoard' -Name 'CPU' -Title 'CPU' -Value 50  # Typo!
-
-# ✅ Correct - names match exactly
-Add-UIStep -Name 'Dashboard' -Title 'Dashboard' -Order 1
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Value 50
-```
-
-**Step Not Created:**
-```powershell
-# ❌ Wrong - forgot to create step
-New-PoshUIDashboard -Title 'Dashboard'
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Value 50
-
-# ✅ Correct - create step first
-New-PoshUIDashboard -Title 'Dashboard'
-Add-UIStep -Name 'Dashboard' -Title 'Dashboard' -Order 1
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Value 50
-```
-
-**Dashboard Not Initialized:**
-```powershell
-# ❌ Wrong - forgot to initialize
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Value 50
-
-# ✅ Correct - initialize first
-New-PoshUIDashboard -Title 'Dashboard'
-Add-UIStep -Name 'Dashboard' -Title 'Dashboard' -Order 1
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' -Value 50
-```
-
----
-
-## ScriptBlock Errors
-
-### Symptom
-Cards with ScriptBlock values show errors or don't update.
-
-### Diagnostic Steps
-
-1. **Enable verbose output:**
-   ```powershell
-   Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' `
-       -Value { Get-SomeCommand } -Verbose
-   ```
-
-2. **Test ScriptBlock independently:**
-   ```powershell
-   # Test your ScriptBlock outside the card
-   $testScript = { (Get-CimInstance Win32_Processor).LoadPercentage }
-   & $testScript  # Should return a number
-   ```
-
-3. **Check error details:**
-   ```powershell
-   # Errors are now detailed with suggestions
-   Add-UIMetricCard -Step 'Dashboard' -Name 'Bad' -Title 'Bad' `
-       -Value { Get-NonExistentCommand } -ErrorAction SilentlyContinue
-   
-   # Check $Error[0] for full details
-   $Error[0].Exception.Message
-   ```
-
-### Common Causes
-
-**Command Not Found:**
-```powershell
-# ❌ Wrong - typo in command
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value { (Get-CimInstanc Win32_Processor).LoadPercentage }
-
-# ✅ Correct - command spelled correctly
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value { (Get-CimInstance Win32_Processor).LoadPercentage }
-```
-
-**Wrong Data Type Returned:**
-```powershell
-# ❌ Wrong - returns object, not number
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value { Get-CimInstance Win32_Processor } -Unit '%'
-
-# ✅ Correct - returns number
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value { (Get-CimInstance Win32_Processor).LoadPercentage } -Unit '%'
-```
-
-**ScriptBlock Returns Null:**
-```powershell
-# ❌ Wrong - property doesn't exist
-Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' `
-    -Value { (Get-Process)[0].NonExistentProperty }
-
-# ✅ Correct - use valid property
-Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' `
-    -Value { (Get-Process)[0].CPU }
-```
-
-### Error Message Format
-
-New error messages include:
-- **Context:** Which cmdlet failed
-- **Suggestions:** How to fix the issue
-- **Error Details:** Exact PowerShell error
-- **Test Command:** How to test the ScriptBlock independently
-
-Example:
-```
-[Add-UIMetricCard] Failed to execute Value ScriptBlock for MetricCard 'CPU'
-Suggestions:
-  - Check that the ScriptBlock syntax is valid
-  - Ensure all cmdlets/functions used in the ScriptBlock are available
-  - Test the ScriptBlock independently: & { (Get-CimInstance Win32_Processor).LoadPercentage }
-  - Error details: The term 'Get-CimInstanc' is not recognized...
-```
-
----
-
 ## Module Import Issues
 
 ### Symptom
@@ -161,7 +11,7 @@ Suggestions:
 
 1. **Check module path:**
    ```powershell
-   $modulePath = 'C:\Tools\PoshUI\PoshUI.Dashboard\PoshUI.Dashboard.psd1'  # wherever you extracted PoshUI
+   $modulePath = 'C:\Tools\PoshUI\PoshUI.Canvas\PoshUI.Canvas.psd1'  # wherever you extracted PoshUI
    Test-Path $modulePath  # Should return True
    ```
 
@@ -180,10 +30,10 @@ Suggestions:
 **Wrong Path:**
 ```powershell
 # ❌ Wrong - relative path from wrong location
-Import-Module '.\PoshUI.Dashboard\PoshUI.Dashboard.psd1'
+Import-Module '.\PoshUI.Canvas\PoshUI.Canvas.psd1'
 
 # ✅ Correct - use Join-Path with $PSScriptRoot
-$modulePath = Join-Path $PSScriptRoot 'PoshUI\PoshUI.Dashboard\PoshUI.Dashboard.psd1'
+$modulePath = Join-Path $PSScriptRoot 'PoshUI\PoshUI.Canvas\PoshUI.Canvas.psd1'
 Import-Module $modulePath -Force
 ```
 
@@ -198,60 +48,182 @@ Get-ChildItem -Path 'C:\Tools\PoshUI' -Recurse | Unblock-File   # your extracted
 # Check PowerShell version
 $PSVersionTable.PSVersion
 
-# PoshUI requires Windows PowerShell 5.1
+# PoshUI targets Windows PowerShell 5.1 (PowerShell 7 works for authoring)
 ```
+
+**Module Copied Without the Engine:**
+The module looks for `bin\PoshUI.exe` beside its own folder. Keep `bin\` and `PoshUI.Canvas\` together, as
+they come in the release zip.
+
+---
+
+## Warnings at Import
+
+### "PoshUI.Canvas needs engine >= 2.0.0 but found ..."
+**Cause:** The `bin\PoshUI.exe` beside the module is from an older release.
+**Solution:** Use the engine that shipped with the module, or rebuild it from source
+(`dotnet build Launcher\Launcher.csproj -c Release`).
+
+### "the engine ... is not signed or its signature is invalid"
+**Cause:** The engine is not the signed release build - usually one you built yourself.
+**Solution:** Use the signed engine from the release zip. For a development build, set
+`POSHUI_SKIP_SIGCHECK=1` in the environment to silence the warning.
 
 ---
 
 ## Theme Not Applying
 
 ### Symptom
-Dashboard appears in wrong theme (Light/Dark).
-
-### Diagnostic Steps
-
-1. **Check theme parameter:**
-   ```powershell
-   New-PoshUIDashboard -Title 'Dashboard' -Theme 'Dark'
-   ```
-
-2. **Verify Windows theme setting:**
-   - Settings → Personalization → Colors → Choose your mode
+The app opens in the wrong mode (Light/Dark), or accent buttons look pale.
 
 ### Solutions
 
-**Use Auto Theme:**
+**Pick the mode on the canvas:**
 ```powershell
-# Automatically matches Windows theme
-New-PoshUIDashboard -Title 'Dashboard' -Theme 'Auto'
+New-PoshUICanvas -Title 'App' -Theme 'Auto'    # follows Windows
+New-PoshUICanvas -Title 'App' -Theme 'Dark'    # always dark
+New-PoshUICanvas -Title 'App' -Theme 'Light'   # always light
 ```
 
-**Force Specific Theme:**
+**Call `Set-UITheme` right after `New-PoshUICanvas`:**
 ```powershell
-# Always use dark theme
-New-PoshUIDashboard -Title 'Dashboard' -Theme 'Dark'
-
-# Always use light theme
-New-PoshUIDashboard -Title 'Dashboard' -Theme 'Light'
+New-PoshUICanvas -Title 'App' -Theme Dark
+Set-UITheme -Preset Slate -Accent Sky
 ```
+Without it the base palette has no proper accent, and `-Style Accent` buttons render pale grey.
+
+**Check the Windows setting** when `-Theme Auto` picks the wrong mode: Settings → Personalization → Colors →
+Choose your mode.
+
+---
+
+## The Window Freezes During an Action
+
+### Symptom
+Clicking a button makes the whole window stop responding until the work finishes.
+
+### Cause
+An `-Action` runs in the app's own PowerShell session, one at a time. A slow one blocks every other click and
+every `-Refresh` tick until it returns.
+
+### Solution
+
+Add `-Async` to the control. The action runs as a background job named after the control, the control is
+disabled until it ends, and the window stays live:
+
+```powershell
+Add-UICanvasButton 'Scan' -Style Accent -Async -Action {
+    $n = (Get-ChildItem C:\Windows -Recurse -ErrorAction SilentlyContinue | Measure-Object).Count
+    Set-UICanvasValue -Name status -Value "$n files"
+}
+```
+
+For a job with streaming output use `Add-UICanvasScriptCard`; for a multi-step run with progress use
+`Add-UICanvasWorkflow -Engine`.
+
+---
+
+## An Async Action Does Nothing, or Shows "is still running"
+
+### "'X' is still running"
+**Cause:** One job per name. The control was clicked again while its job was still running.
+**Solution:** Wait for it, or offer a stop: `Stop-UICanvasAsync -Name X` asks the job to end, and
+`Get-UICanvasAsync` shows what is running (Name, Label, Started, Seconds, Stopping).
+
+### The block runs but the UI never changes
+**Cause:** The block travels as text to a fresh runspace. It cannot see variables from the script around it, it
+cannot close over anything, and `$using:` does not work. Its output is not shown anywhere.
+**Solution:** Read what you need inside the block (`Get-UICanvasValue`, `Get-UICanvasState`) and write results
+back with `Set-UICanvasValue`, `Set-UICanvasState` or `Set-UICanvasProperty`:
+
+```powershell
+# ❌ Wrong - $server is defined outside the block and is empty inside it
+$server = 'SRV-01'
+Add-UICanvasButton 'Ping' -Async -Action { Test-Connection $server -Count 1 }
+
+# ✅ Correct - read the value from a control inside the block, write the result back
+Add-UICanvasButton 'Ping' -Async -Action {
+    $server = Get-UICanvasValue -Name server
+    $ok = Test-Connection $server -Count 1 -Quiet
+    Set-UICanvasValue -Name status -Value ("{0}: {1}" -f $server, $ok)
+}
+```
+
+### The job failed silently
+Every error in an async job is logged under the job's name and the first one is shown as a toast. Look for
+the job's name in `PoshUI.log` (see [Where are the logs?](#where-are-the-logs)).
+
+---
+
+## Data Grid or Tree Shows Nothing
+
+### Symptom
+`Add-UICanvasDataGrid` opens empty, or shows one column of type names.
+
+### Common Causes
+
+**Columns don't match the rows:**
+```powershell
+# ❌ Wrong - no such property on a process object
+Add-UICanvasDataGrid -Name procs -Columns Name, Memory -Items (Get-Process)
+
+# ✅ Correct - name properties the rows have; each row is projected to these columns
+Add-UICanvasDataGrid -Name procs -Columns Name, Id, WorkingSet -Items (Get-Process)
+```
+Without `-Columns`, the first row's properties become the columns.
+
+**Empty input:**
+```powershell
+# ✅ Guard the query so the grid always gets rows
+$rows = @(Get-Service | Where-Object Status -eq 'Running' | Select-Object Name, DisplayName)
+if (-not $rows) { $rows = @([pscustomobject]@{ Name = '(none)'; DisplayName = '' }) }
+Add-UICanvasDataGrid -Name svc -Items $rows
+```
+
+**A value nested too deep:** a `-Properties` value may nest up to 16 levels. Deeper than that (an object graph
+with cycles, a whole process table) is left out with a warning naming the control and the key.
+
+---
+
+## Chart Data Not Displaying
+
+### Symptom
+The chart card shows but no data appears.
+
+### Common Causes
+
+**Labels and values don't line up:**
+```powershell
+# ✅ One label per value
+Add-UICanvasChartCard 'Disk usage' -Type Donut -Labels @('Used','Free','Cache') -Values @(220,140,60)
+```
+
+**Wrong dataset shape** for a multi-series chart. Each dataset is a hashtable with `Name`, `Color` and
+`Values`; labels are shared:
+```powershell
+Add-UICanvasChartCard 'Requests vs errors' -Type Bar -Labels @('00','04','08','12') -Datasets @(
+    @{ Name = 'Requests'; Color = '#38BDF8'; Values = @(38, 22, 64, 91) }
+    @{ Name = 'Errors';   Color = '#F87171'; Values = @(2, 1, 5, 7) }
+)
+```
+
+See [Charts](./agent/04-charts.md) for every type and the reactive `-Bind` form.
 
 ---
 
 ## Performance Issues
 
 ### Symptom
-Dashboard is slow to load or refresh.
+The app is slow to open, or a refreshed value lags.
 
 ### Diagnostic Steps
 
-1. **Check ScriptBlock execution time:**
+1. **Time the work:**
    ```powershell
-   Measure-Command {
-       & { Get-Process | Sort-Object CPU -Descending | Select-Object -First 100 }
-   }
+   Measure-Command { Get-Process | Sort-Object CPU -Descending | Select-Object -First 100 }
    ```
 
-2. **Count data items:**
+2. **Count what you hand to the UI:**
    ```powershell
    $data = Get-Process
    Write-Host "Returning $($data.Count) items"
@@ -259,180 +231,28 @@ Dashboard is slow to load or refresh.
 
 ### Solutions
 
-**Limit Data Size:**
+**Limit data size:**
 ```powershell
-# ❌ Slow - returns too much data
-Add-UITableCard -Step 'Dashboard' -Name 'Processes' -Title 'Processes' `
-    -Data { Get-Process }
+# ❌ Slow - every process with every property
+Add-UICanvasDataGrid -Name procs -Items (Get-Process)
 
-# ✅ Fast - limit to top 20
-Add-UITableCard -Step 'Dashboard' -Name 'Processes' -Title 'Processes' `
-    -Data { Get-Process | Select-Object -First 20 Name, CPU, WorkingSet }
+# ✅ Fast - the rows and columns the page needs
+Add-UICanvasDataGrid -Name procs -Columns Name, CPU, WorkingSet `
+    -Items (Get-Process | Sort-Object CPU -Descending | Select-Object -First 20)
 ```
 
-**Optimize Queries:**
+**Query once, reuse:**
 ```powershell
-# ❌ Slow - multiple WMI queries
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value { (Get-CimInstance Win32_Processor).LoadPercentage }
-Add-UIMetricCard -Step 'Dashboard' -Name 'Memory' -Title 'Memory' `
-    -Value { (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory }
-
-# ✅ Fast - query once, reuse
-$os = Get-CimInstance Win32_OperatingSystem
+$os  = Get-CimInstance Win32_OperatingSystem
 $cpu = Get-CimInstance Win32_Processor
-
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value $cpu.LoadPercentage
-Add-UIMetricCard -Step 'Dashboard' -Name 'Memory' -Title 'Memory' `
-    -Value ($os.FreePhysicalMemory / 1MB)
+Add-UICanvasMetricCard 'CPU'    -Value $cpu.LoadPercentage -Unit '%'
+Add-UICanvasMetricCard 'Memory' -Value ([math]::Round($os.FreePhysicalMemory / 1MB, 1)) -Unit 'GB free'
 ```
 
-**Use Static Data for Initial Display:**
-```powershell
-# Fast initial load, then refresh
-Add-UIMetricCard -Step 'Dashboard' -Name 'CPU' -Title 'CPU' `
-    -Value 0 `
-    -RefreshScript { (Get-CimInstance Win32_Processor).LoadPercentage }
-```
+**Keep `-Refresh` intervals sensible.** Every tick runs in the app's own session; polling a WMI query every
+second costs more than it shows. Five to ten seconds is enough for most values.
 
----
-
-## Chart Data Not Displaying
-
-### Symptom
-Chart card shows but no data appears.
-
-### Diagnostic Steps
-
-1. **Verify data format:**
-   ```powershell
-   $data = @(
-       @{ Label = 'A'; Value = 10 }
-       @{ Label = 'B'; Value = 20 }
-   )
-   $data | Format-Table  # Should show Label and Value columns
-   ```
-
-2. **Test ScriptBlock:**
-   ```powershell
-   $chartData = & {
-       Get-Process | Select-Object -First 5 | ForEach-Object {
-           @{ Label = $_.Name; Value = $_.CPU }
-       }
-   }
-   $chartData | Format-Table
-   ```
-
-### Common Causes
-
-**Wrong Data Format:**
-```powershell
-# ❌ Wrong - missing Label/Value properties
-Add-UIChartCard -Step 'Dashboard' -Name 'Chart' -Title 'Chart' `
-    -ChartType 'Bar' -Data { Get-Process | Select-Object -First 5 }
-
-# ✅ Correct - proper Label/Value format
-Add-UIChartCard -Step 'Dashboard' -Name 'Chart' -Title 'Chart' `
-    -ChartType 'Bar' `
-    -Data {
-        Get-Process | Select-Object -First 5 | ForEach-Object {
-            @{ Label = $_.Name; Value = $_.CPU }
-        }
-    }
-```
-
-**Empty Data:**
-```powershell
-# ❌ Wrong - filter returns no results
-Add-UIChartCard -Step 'Dashboard' -Name 'Chart' -Title 'Chart' `
-    -ChartType 'Bar' `
-    -Data { Get-Process | Where-Object Name -eq 'NonExistent' }
-
-# ✅ Correct - verify data exists
-Add-UIChartCard -Step 'Dashboard' -Name 'Chart' -Title 'Chart' `
-    -ChartType 'Bar' `
-    -Data {
-        $procs = Get-Process | Select-Object -First 5
-        if ($procs) {
-            $procs | ForEach-Object { @{ Label = $_.Name; Value = $_.CPU } }
-        } else {
-            @( @{ Label = 'No Data'; Value = 0 } )
-        }
-    }
-```
-
----
-
-## BannerStyle Preset Not Working
-
-### Symptom
-Banner doesn't look like expected preset style.
-
-### Diagnostic Steps
-
-1. **Verify BannerStyle parameter:**
-   ```powershell
-   Add-UIBanner -Step 'Dashboard' -Title 'Test' -BannerStyle 'Gradient' -Verbose
-   ```
-
-2. **Check for conflicting parameters:**
-   ```powershell
-   # BannerConfig overrides preset defaults
-   Add-UIBanner -Step 'Dashboard' -Title 'Test' `
-       -BannerStyle 'Gradient' `
-       -BannerConfig @{ Height = 300 }  # Overrides preset height
-   ```
-
-### Solutions
-
-**Use Preset Without Overrides:**
-```powershell
-# Simple preset usage
-Add-UIBanner -Step 'Dashboard' -Title 'Welcome' -BannerStyle 'Hero'
-```
-
-**Customize Preset:**
-```powershell
-# Start with preset, customize specific properties
-Add-UIBanner -Step 'Dashboard' -Title 'Welcome' `
-    -BannerStyle 'Hero' `
-    -BannerConfig @{
-        Height = 350
-        TitleFontSize = 52
-        BackgroundColor = '#1E1E1E'
-    }
-```
-
-**Available Presets:**
-- `Default` - Standard theme colors, 180px height
-- `Gradient` - Blue gradient, 200px height
-- `Image` - Optimized for background images, 220px height
-- `Minimal` - Compact design, 120px height
-- `Hero` - Large centered banner, 300px height
-- `Accent` - Green accent color, 160px height
-
----
-
-## Get-PoshUIDashboard Returns Nothing
-
-### Symptom
-`Get-PoshUIDashboard` returns no output.
-
-### Cause
-Dashboard not initialized or wrong module context.
-
-### Solution
-
-```powershell
-# ❌ Wrong - Get-PoshUIDashboard called before initialization
-Get-PoshUIDashboard
-
-# ✅ Correct - initialize dashboard first
-New-PoshUIDashboard -Title 'Dashboard'
-Add-UIStep -Name 'Dashboard' -Title 'Dashboard' -Order 1
-Get-PoshUIDashboard  # Now returns dashboard definition
-```
+**Move long work off the UI session** with `-Async`, `Add-UICanvasScriptCard` or a workflow.
 
 ---
 
@@ -450,6 +270,23 @@ New-PoshUICanvas -Title 'My App' -Theme Dark
 Set-UITheme -Preset Slate -Accent Sky
 ```
 
+### A XAML island is replaced by a chip, or logs a warning
+**Cause:** The markup contains something that can reach code (`x:Code`, `ObjectDataProvider`, `clr-namespace:`,
+`x:FactoryMethod`, `x:Static`). At default trust the island is built and the log carries a warning; under
+strict trust (`POSHUI_TRUST=strict`, or `"Trust": "Strict"` in the app's `.app.json`) it is refused with a
+chip and an audit entry.
+**Solution:** Keep islands to plain markup. Under strict trust, island and markdown `-Path` reads must also stay
+inside the app folder, and the reflection fallback of `Set-UICanvasProperty` is off.
+
+### The engine refuses to start
+**Cause:** `POSHUI_SIGNATURE_MODE=Enforce` is set and the engine is unsigned or its signature is invalid.
+**Solution:** Use the signed release engine, or unset the variable for a development build.
+
+### A definition saved by 1.5.3 won't open
+It should: the engine ignores keys it doesn't know, so an older definition still loads. If the file itself is
+bad, the engine's reader says so with the position of the problem; nesting deeper than 64 levels or a file
+over 10 MB is refused.
+
 ### Where are the logs?
 - **A script run with `Show-PoshUICanvas`:** `PoshUI.log` and `CommandLog.txt` in the `logs` folder beside `PoshUI.exe` (normally `PoshUI\bin\logs\`).
 - **An app exe made with `New-PoshUIApp`:** the folder named by `LogDirectory` in `<App>.app.json`, or `logs` beside the exe if it isn't set. If that folder can't be written (an install under Program Files, for example), the logs go to `%LOCALAPPDATA%\PoshUI\<App name>\logs` instead. Besides `PoshUI.log`, you'll find `<App name>.log` there, which holds your script's own output.
@@ -461,7 +298,7 @@ Set-UITheme -Preset Slate -Accent Sky
 ### Enable Verbose Output
 ```powershell
 # See detailed execution information
-Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' -Value 100 -Verbose
+Add-UICanvasDataGrid -Name procs -Items (Get-Process) -Verbose
 ```
 
 ### Check Error Details
@@ -470,39 +307,34 @@ Add-UIMetricCard -Step 'Dashboard' -Name 'Test' -Title 'Test' -Value 100 -Verbos
 $Error[0] | Format-List * -Force
 ```
 
-### Export Dashboard for Inspection
+### Check the Definition Without Opening a Window
 ```powershell
-# Save dashboard definition as JSON
-Get-PoshUIDashboard -AsJson | Out-File dashboard.json
-
-# Review the JSON to see what was actually created
-Get-Content dashboard.json | ConvertFrom-Json | Format-List
+# Builds the definition, parses it back and returns where it was written
+$check = Show-PoshUICanvas -Validate
+$check.Pages; $check.Bytes; $check.JsonPath
 ```
 
 ### Test in Isolation
 ```powershell
 # Create minimal test case
-New-PoshUIDashboard -Title 'Test'
-Add-UIStep -Name 'Test' -Title 'Test' -Order 1
-Add-UIMetricCard -Step 'Test' -Name 'Simple' -Title 'Simple' -Value 100
-Show-PoshUIDashboard
+New-PoshUICanvas -Title 'Test' -Theme Dark
+Set-UITheme -Preset Slate -Accent Sky | Out-Null
+Add-UICanvasPage -Title 'Test' -Layout VStack
+Add-UICanvasLabel 'It works'
+Show-PoshUICanvas
 ```
 
 ---
 
 ## Common Error Messages
 
-### "No UI initialized"
-**Cause:** Forgot to call `New-PoshUIDashboard`  
-**Solution:** Call `New-PoshUIDashboard -Title 'YourTitle'` first
+### "No canvas active. Call New-PoshUICanvas first."
+**Cause:** A control was added before the canvas existed  
+**Solution:** Call `New-PoshUICanvas -Title 'YourTitle'` first
 
-### "Step 'X' not found"
-**Cause:** Step name doesn't exist or typo  
-**Solution:** Verify step name with `Get-PoshUIDashboard`
-
-### "Failed to execute Value ScriptBlock"
-**Cause:** Error in ScriptBlock code  
-**Solution:** Test ScriptBlock independently, check error suggestions
+### "'X' is still running"
+**Cause:** The async job named X was started again before it ended  
+**Solution:** Wait, or stop it with `Stop-UICanvasAsync -Name X`
 
 ### "The term 'X' is not recognized"
 **Cause:** Cmdlet not available or typo  
@@ -514,11 +346,11 @@ Show-PoshUIDashboard
 
 1. **Check Examples:** Review working examples in `PoshUI\Examples\`
 2. **Enable Verbose:** Use `-Verbose` on all cmdlets
-3. **Test Components:** Test ScriptBlocks and data independently
+3. **Test Components:** Test scriptblocks and data independently
 4. **Simplify:** Create minimal reproduction case
 5. **Check Logs:** Review `PoshUI.log` in the `logs` folder beside `PoshUI.exe` (normally `PoshUI\bin\logs\`). For an app exe, see [Where are the logs?](#where-are-the-logs)
 
 For additional help, see:
-- [Dashboard Cards Reference](./dashboard-cards-reference.md)
+- [Patterns, Gotchas & Recipes](./agent/07-patterns-gotchas-recipes.md)
 - [Cmdlet Reference](./cmdlet-reference.md)
-- [Examples](./examples/demo-dashboard.md)
+- [Runtime & Interactivity](./agent/03-runtime-and-interactivity.md)

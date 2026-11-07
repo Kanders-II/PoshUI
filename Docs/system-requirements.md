@@ -20,7 +20,14 @@ PoshUI requires a 64-bit (x64) version of Windows:
 
 - **Requirement**: Windows PowerShell 5.1
 - **Edition**: Desktop
-- **Note**: PoshUI targets the native PowerShell version included with Windows.
+- **Note**: PoshUI targets the PowerShell that ships with Windows. PowerShell 7 works for authoring a script
+  and launching it; the engine itself is a .NET Framework 4.8 application, and the scripts that run inside
+  the app run on Windows PowerShell 5.1.
+
+### Engine
+
+- **Requirement**: `PoshUI.exe` 2.0.0 or newer in the `bin\` folder beside the module. The module checks the
+  version at import and warns when the engine is older.
 
 ## Hardware Requirements
 
@@ -32,3 +39,4 @@ PoshUI requires a 64-bit (x64) version of Windows:
 
 - **Execution Policy**: Must be set to `RemoteSigned`, `Unrestricted`, or `Bypass` to allow the module to load.
 - **Permissions**: Standard user permissions are sufficient for the UI, but administrative privileges may be required depending on the tasks your scripts perform.
+- **Dependencies**: None beyond Windows, .NET Framework 4.8 and Windows PowerShell 5.1. No internet connection is needed.

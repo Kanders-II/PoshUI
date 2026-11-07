@@ -49,7 +49,7 @@ namespace Launcher
                 if (Launcher.AppMode.AppLauncher.TryRun(this, e.Args)) return;
 
                 // Parse command line arguments first to configure logging
-                var (scriptPath, debugEnabled, allowUnrestricted) = ParseCommandLineArgs(e.Args);
+                var (scriptPath, debugEnabled) = ParseCommandLineArgs(e.Args);
 
                 // Initialize logging with debug settings
                 LoggingService.Initialize(debugEnabled);
@@ -58,6 +58,13 @@ namespace Launcher
                 AuditLogger.Initialize();
 
                 LoggingService.Info("Application starting");
+                TrustPolicy.Configure(null, null);   // POSHUI_TRUST=strict is the only switch outside app mode
+                if (!TrustPolicy.VerifyEngine())
+                {
+                    MessageBox.Show("This PoshUI engine is not signed (or its signature is invalid) and POSHUI_SIGNATURE_MODE=Enforce is set, so it will not start.", "PoshUI", MessageBoxButton.OK, MessageBoxImage.Error);
+                    Shutdown(1);
+                    return;
+                }
                 LoggingService.Info($"Current directory: {Environment.CurrentDirectory}");
                 LoggingService.Info($"Debug mode: {debugEnabled}");
 
@@ -92,7 +99,7 @@ namespace Launcher
 
                 // Create main window
                 LoggingService.Info("Creating main window");
-                ShowMainWindow(scriptPath, allowUnrestricted);
+                ShowMainWindow(scriptPath);
                 
                 LoggingService.Info("Startup completed successfully");
             }
@@ -132,54 +139,30 @@ namespace Launcher
         /// <summary>Creates and shows the main window for a script or canvas definition, and returns it (null
         /// on failure, after telling the user). App mode calls this once per Show-PoshUICanvas, passing the
         /// app's icon as a fallback for definitions that do not set their own.</summary>
-        internal MainWindow ShowMainWindow(string scriptPath = null, bool allowUnrestricted = false, string fallbackIconPath = null)
+        internal MainWindow ShowMainWindow(string scriptPath = null, string fallbackIconPath = null)
+        {
+            LoggingService.Info($"Creating main window with script: {scriptPath}");
+            return PresentWindow(vm => { if (!string.IsNullOrEmpty(scriptPath)) vm.LoadScriptCommand.Execute(scriptPath); }, fallbackIconPath);
+        }
+
+        /// <summary>The window for a definition that already exists as an object (app mode, 2.0): nothing is read from
+        /// or written to disk. <paramref name="resultSink"/> receives the submitted values as JSON text.</summary>
+        internal MainWindow ShowMainWindow(Launcher.Models.UIDefinitionJson definition, string sourcePath, Action<string> resultSink, string fallbackIconPath)
+        {
+            LoggingService.Info("Creating main window from an in-process definition" + (string.IsNullOrEmpty(sourcePath) ? "" : $" ({sourcePath})"));
+            return PresentWindow(vm => { vm.ResultSink = resultSink; vm.LoadDefinition(definition, sourcePath); }, fallbackIconPath);
+        }
+
+        private MainWindow PresentWindow(Action<MainWindowViewModel> load, string fallbackIconPath)
         {
             try
             {
-                LoggingService.Info($"Creating main window with script: {scriptPath}");
+                var viewModel = new MainWindowViewModel();
+                load(viewModel);
 
-                MainWindowViewModel viewModel = new MainWindowViewModel
-                {
-                    AllowUnrestrictedExecution = allowUnrestricted
-                };
-                
-                if (!string.IsNullOrEmpty(scriptPath))
-                {
-                    viewModel.LoadScriptCommand.Execute(scriptPath);
-                }
-                
                 MainWindow mainWindow = new MainWindow
                 {
                     DataContext = viewModel
-                };
-                
-                // Subscribe to window close event to write results
-                mainWindow.Closed += (s, args) =>
-                {
-                    try
-                    {
-                        // Check if Module API mode (indicated by temp file path pattern)
-                        if (!string.IsNullOrEmpty(scriptPath) && scriptPath.Contains("PoshWizard_") && scriptPath.EndsWith(".ps1"))
-                        {
-                            // Get result file path (same directory as temp script, .result.json extension)
-                            string resultPath = Path.ChangeExtension(scriptPath, ".result.json");
-                            
-                            // Check if ViewModel has execution results
-                            if (viewModel.LastExecutionResult != null)
-                            {
-                                LoggingService.Info($"Writing Module API results to: {resultPath}");
-                                File.WriteAllText(resultPath, viewModel.LastExecutionResult);
-                            }
-                            else
-                            {
-                                LoggingService.Warn("No execution result available to write");
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        LoggingService.Error("Error writing result file", ex);
-                    }
                 };
                 
                 // The app's own icon (app mode) for a definition that names none. Setting Icon locally replaces
@@ -211,76 +194,17 @@ namespace Launcher
             }
         }
 
-        private (string scriptPath, bool debugEnabled, bool allowUnrestricted) ParseCommandLineArgs(string[] args)
+        private (string scriptPath, bool debugEnabled) ParseCommandLineArgs(string[] args)
         {
             string scriptPath = null;
             bool debugEnabled = false;
-            bool allowUnrestricted = true; // Default to Full Language Mode for internal use
-
             for (int i = 0; i < args.Length; i++)
             {
                 string arg = args[i];
-                
-                if (arg == "--debug" || arg == "-d")
-                {
-                    debugEnabled = true;
-                }
-                else if (arg.StartsWith("--debug") || arg.StartsWith("-d"))
-                {
-                    // Handle --debug=true or similar
-                    debugEnabled = true;
-                }
-                else if (arg == "--unrestricted" || arg == "-u")
-                {
-                    allowUnrestricted = true;
-                    LoggingService.Warn("Unrestricted execution mode requested via command line flag");
-                }
-                else if (!arg.StartsWith("-") && scriptPath == null)
-                {
-                    // First non-flag argument is the script path
-                    scriptPath = arg;
-                }
+                if (arg == "--debug" || arg == "-d" || arg.StartsWith("--debug") || arg.StartsWith("-d")) debugEnabled = true;
+                else if (!arg.StartsWith("-") && scriptPath == null) scriptPath = arg;   // the first non-flag argument is the definition
             }
-            
-            // Security: Validate unrestricted mode request
-            // DISABLED: Signature verification removed to allow unrestricted execution for internal scripts
-            if (allowUnrestricted && !string.IsNullOrEmpty(scriptPath))
-            {
-                LoggingService.Info($"Unrestricted mode enabled for script: {scriptPath}");
-                AuditLogger.LogSecurityViolation(
-                    "Unrestricted Mode Granted",
-                    $"Script: {scriptPath}\nWarning: Running with full system privileges (signature check bypassed)"
-                );
-            }
-            
-            /* COMMENTED OUT - Signature verification disabled for internal use
-            if (allowUnrestricted && !string.IsNullOrEmpty(scriptPath))
-            {
-                // Check if script is signed by a trusted publisher
-                bool isSignatureValid = SignatureValidator.VerifySignature(scriptPath, out string errorMessage);
-                
-                if (!isSignatureValid)
-                {
-                    LoggingService.Warn($"Unrestricted mode requested but script is not properly signed: {errorMessage}");
-                    LoggingService.Warn("Script will use custom security validation.");
-                    AuditLogger.LogSecurityViolation(
-                        "Unrestricted Mode Denied",
-                        $"Script: {scriptPath}\nReason: {errorMessage}"
-                    );
-                    allowUnrestricted = false;
-                }
-                else
-                {
-                    LoggingService.Info($"Unrestricted mode approved: Script signature verified");
-                    AuditLogger.LogSecurityViolation(
-                        "Unrestricted Mode Granted",
-                        $"Script: {scriptPath}\nSignature: Valid\nWarning: Running with full system privileges"
-                    );
-                }
-            }
-            */
-
-            return (scriptPath, debugEnabled, allowUnrestricted);
+            return (scriptPath, debugEnabled);
         }
 
         /// <summary>

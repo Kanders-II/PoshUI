@@ -143,13 +143,31 @@ the temp `result.json` is deleted after read.
 
 ## Security / trust model
 - **Definition load is gated** — the engine validates the `.json` path before loading: local paths only (no UNC /
-  network shares), no `..` traversal, and a `.ps1`/`.json` extension.
-- **Trust boundary = whoever runs the script.** Canvas `-Action`/`-OnChange`/`Start-UICanvasAsync` blocks and
-  `Add-UICanvasXaml` markup run **in-process with full PowerShell/WPF privileges** — the same trust as the `.ps1`
-  itself. So: do **not** build actions or XAML markup from untrusted runtime input. `XamlReader.Parse` can
-  instantiate arbitrary types; only feed it markup you authored.
-- **Secrets never hit the log.** `[diag]` and action logs record control *names*/properties, never values.
-  (Caveat: an action that *throws with a secret in the message* will log that message — don't echo secrets in errors.)
+  network shares), a `.json` extension, an existing file under 10 MB. The reader is the engine's own bounded
+  parser (depth 64, 10 MB, a typed error with the position); unknown keys are ignored.
+- **Trust boundary = whoever runs the script.** Canvas `-Action`/`-OnChange`/async blocks and `Add-UICanvasXaml`
+  markup run **in-process with full PowerShell/WPF privileges** — the same trust as the `.ps1` itself. So: do
+  **not** build actions or XAML markup from untrusted runtime input. Every value the module bakes into generated
+  code (a page title in `-NavigateTo`, a wizard `-Next`, a picker's caption) is escaped into one string constant;
+  a composite's `-Name` may not contain a quote or a line break.
+- **Strict trust** (2.0) — `POSHUI_TRUST=strict` in the environment, or `"Trust": "Strict"` in an app's
+  `.app.json` (either one is enough; the environment can tighten, never loosen): island markup that can reach
+  code (`x:Code`, `ObjectDataProvider`, `clr-namespace:`, `x:FactoryMethod`, `x:Static`) is refused with a
+  chip and audited (at default trust it is built with a warning in the log); island and markdown `-Path` reads
+  must stay inside the app folder (app mode); the reflection fallback of `Set-UICanvasProperty` is off; an
+  unsigned engine is audited. Strict also refuses a legitimate `xmlns:sys="clr-namespace:System..."` island,
+  which is why it is opt-in.
+- **The engine's signature.** The module warns at import when the engine it would launch is not the signed
+  build (`POSHUI_SKIP_SIGCHECK=1` silences it for a development build). The engine checks its own signature at
+  startup: logged in Release builds (`POSHUI_SIGNATURE_MODE=Warn`, the default there), audited at strict trust,
+  and `POSHUI_SIGNATURE_MODE=Enforce` refuses to start unsigned.
+- **Files on disk are the user's only.** The definition the module writes to `%TEMP%\PoshUI`, the result file,
+  the test probe and a workflow's resume state are created with an ACL naming the current user alone (the
+  folder has inheritance off); names are random; app mode writes no definition file at all.
+- **Secrets never hit the log.** `[diag]` and action logs record control *names*/properties, never values; the
+  probe masks password fields. Password values travel DPAPI-protected (current user) in the result and arrive as
+  `SecureString`. (Caveat: an action that *throws with a secret in the message* will log that message — don't
+  echo secrets in errors.)
 - **Hardening:** the JSON parser for `DataGrid`/`TreeView` data is depth-limited (no stack-overflow from runaway
   nesting); a bad parse degrades to empty rather than crashing.
 
@@ -354,13 +372,22 @@ Set-UICanvasState rows $r                                 # grid rebuilds itself
 - **Security:** links open via the shell only for safe schemes (`http`/`https`/`mailto`/`file`); anything else is blocked and logged, so a crafted link can't launch an executable or custom protocol.
 
 ## Keyboard shortcuts
-`Add-UICanvasShortcut -Key 'Ctrl+S' -Action { … }` (gestures like `F5`, `Ctrl+Shift+D`) — invisible; fires its action
-on the gesture anywhere in the window.
+`Add-UICanvasShortcut -Key 'Ctrl+S' -Action { … } [-Async]` (gestures like `F5`, `Ctrl+Shift+D`) — invisible; fires
+its action on the gesture anywhere in the window.
 
-## Async (non-blocking)
-`Start-UICanvasAsync { ... }` runs the scriptblock on its **own runspace + thread** so long work doesn't freeze the
-UI; the runtime cmdlets (`Set-UICanvasValue`, `Set-UICanvasProperty`, `Show-UICanvasToast`, …) still update the UI
-from inside it. Use it for any action that takes more than a moment.
+## Async (the background lane)
+- `-Async` on `Add-UICanvasButton`, `Add-UICanvasShortcut`, `Add-UICanvasControl`, `Add-UICanvasPanel`/`Card`
+  (`-Action`) and `Watch-UICanvasState`, or `Async = $true` on a toolbar action, footer link or menu item: the
+  action runs as a background job named after the control (its own runspace + thread); the control is disabled
+  until it ends, and a click while it runs is refused with a toast.
+- `Start-UICanvasAsync { ... } [-Name] [-Label] [-PassThru]` — the same from inside any action or hook.
+- `Get-UICanvasAsync` — the running jobs (Name, Label, Started, Seconds, Stopping); `Stop-UICanvasAsync <name>` —
+  cooperative stop, returns at once.
+
+The contract: the block travels as **text** to a fresh runspace (no gate variables, no closures, no `$using:`);
+results come back only through `Set-UICanvasState` / `Set-UICanvasValue` / `Set-UICanvasProperty`; one job per
+name; every error is logged under the job's name and the first is toasted; stop is cooperative and closing the
+window stops every job. Use it for any action that takes more than a moment.
 
 ## Toasts & dialogs
 - `Show-UICanvasToast -Message [-Severity info|success|warning|error] [-Duration 3000]` — transient notification.

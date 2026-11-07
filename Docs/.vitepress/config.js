@@ -76,58 +76,6 @@ export default {
         ]
       },
       {
-        text: 'Wizards',
-        items: [
-          { text: 'About', link: '/wizards/about' },
-          { text: 'Creating Wizards', link: '/wizards/creating-wizards' },
-          { text: 'Steps', link: '/wizards/steps' },
-          { text: 'Branding', link: '/wizards/branding' },
-          { text: 'Execution', link: '/wizards/execution' },
-          { text: 'Results', link: '/wizards/results' }
-        ]
-      },
-      {
-        text: 'Dashboards',
-        items: [
-          { text: 'About', link: '/dashboards/about' },
-          { text: 'Creating Dashboards', link: '/dashboards/creating-dashboards' },
-          { text: 'Dashboard Cards Reference', link: '/dashboard-cards-reference' },
-          { text: 'Card Types', link: '/dashboards/visualization-cards' },
-          { text: 'MetricCard', link: '/visualization/metric-cards' },
-          { text: 'GraphCard', link: '/visualization/graph-cards' },
-          { text: 'DataGridCard', link: '/visualization/datagrid-cards' },
-          { text: 'ScriptCard', link: '/visualization/script-cards' },
-          { text: 'Carousel Banners', link: '/carousel-clickable-links' },
-          { text: 'Live Refresh', link: '/dashboards/refresh' },
-          { text: 'Categories', link: '/dashboards/categories' }
-        ]
-      },
-      {
-        text: 'Workflows',
-        items: [
-          { text: 'About', link: '/workflows/about' },
-          { text: 'Creating Workflows', link: '/workflows/creating-workflows' },
-          { text: 'Working with Tasks', link: '/workflows/tasks' },
-          { text: 'Progress Reporting', link: '/workflows/progress-reporting' },
-          { text: 'Data Passing Patterns', link: '/workflows/data-passing' },
-          { text: 'Reboot & Resume', link: '/workflows/reboot-resume' },
-          { text: 'Workflow Logging', link: '/workflows/logging' }
-        ]
-      },
-      {
-        text: 'Controls',
-        items: [
-          { text: 'About', link: '/controls/about' },
-          { text: 'Text Controls', link: '/controls/text-controls' },
-          { text: 'Selection Controls', link: '/controls/selection-controls' },
-          { text: 'Boolean Controls', link: '/controls/boolean-controls' },
-          { text: 'Numeric & Date', link: '/controls/numeric-date-controls' },
-          { text: 'Path Controls', link: '/controls/path-controls' },
-          { text: 'Display Controls', link: '/controls/display-controls' },
-          { text: 'Dynamic Controls', link: '/controls/dynamic-controls' }
-        ]
-      },
-      {
         text: 'Platform',
         items: [
           { text: 'Architecture', link: '/platform/architecture' },
@@ -154,26 +102,6 @@ export default {
           { text: 'Debugging', link: '/development/debugging' },
           { text: 'Extending PoshUI', link: '/development/extending' },
           { text: 'Contributing', link: '/development/contributing' }
-        ]
-      },
-      {
-        text: 'Examples',
-        items: [
-          { text: 'All Controls Demo', link: '/examples/demo-all-controls' },
-          { text: 'Hyper-V VM Creation', link: '/examples/demo-hyperv' },
-          { text: 'Dynamic Controls', link: '/examples/demo-dynamic' },
-          { text: 'Dashboard Demo', link: '/examples/demo-dashboard' },
-          { text: 'Real-World Scenarios', link: '/examples/real-world-scenarios' }
-        ]
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'Cmdlet Index', link: '/reference/README' },
-          { text: 'Wizard Cmdlets', link: '/reference/Wizard-Cmdlets' },
-          { text: 'Dashboard Cmdlets', link: '/reference/Dashboard-Cmdlets' },
-          { text: 'Workflow Cmdlets', link: '/reference/Workflow-Cmdlets' },
-          { text: 'Authoring Guide', link: '/POSHUI_AUTHORING_GUIDE' }
         ]
       },
       {

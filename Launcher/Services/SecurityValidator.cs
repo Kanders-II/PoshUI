@@ -58,11 +58,10 @@ namespace Launcher.Services
                     return false;
                 }
 
-                // Must be a .ps1 or .json file (JSON for module API mode)
-                if (!fullPath.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) &&
-                    !fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                // Must be a .json definition (2.0: the .ps1 reflection path is gone)
+                if (!fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
-                    errorMessage = "Script file must have .ps1 or .json extension";
+                    errorMessage = "The definition must be a .json file (the engine renders Canvas definitions only)";
                     AuditLogger.LogPathValidationFailure(fullPath, errorMessage);
                     return false;
                 }

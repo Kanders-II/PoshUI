@@ -4,7 +4,7 @@
 # control to the active target - the current container's Children list (inside a -Children block) or the
 # current canvas page's Controls list.
 #
-# Keys read from -Bound: Name, Label, Value, X, Y, Width, Height, ZIndex, Choices, Action, OnChange, Tooltip,
+# Keys read from -Bound: Name, Label, Value, X, Y, Width, Height, ZIndex, Choices, Action, Async, OnChange, Tooltip,
 # Visible, Enabled, Children, XamlActions, Properties, Refresh, Bind. Everything else (FontSize, Style...) is
 # the cmdlet's business: it folds those into -Props before calling. Label/Value/Choices may be scriptblocks,
 # evaluated here at authoring time; Value/Label + -Refresh also becomes a live ValueScript re-run in-app.
@@ -78,13 +78,11 @@ function script:_AddCanvasControl {
     $action = $Bound['Action']
     if ($null -ne $action) {
         $ctrl.Action = $action.ToString().Trim()
-        $ctrl.Events = @('Clicked')
+        # -Async (2.0): the action runs as a background job named after the control, off the gated runspace.
+        if ($Bound['Async']) { $ctrl.Async = $true }
     }
     $onChange = $Bound['OnChange']
-    if ($null -ne $onChange) {
-        $ctrl.OnChange = $onChange.ToString().Trim()
-        if ($null -ne $action) { $ctrl.Events = @('Clicked', 'ValueChanged') } else { $ctrl.Events = @('ValueChanged') }
-    }
+    if ($null -ne $onChange) { $ctrl.OnChange = $onChange.ToString().Trim() }
 
     $xamlActions = $Bound['XamlActions']
     if ($null -ne $xamlActions) {
@@ -108,23 +106,19 @@ function script:_AddCanvasControl {
     }
 
     if ($Props.Count -gt 0) {
-        # Author-time validation: nested objects do not survive serialisation into the definition. Flat arrays
-        # of scalars DO (Columns/Labels/Values are folded into the bag by the card cmdlets), so only a
-        # dictionary or object - at any depth - is flagged. Warnings only - never terminating - so an
-        # unusual-but-deliberate call still works. Scalars (the vast majority) are settled inline; only a
-        # collection pays for the recursive walk. The same pass copies the bag into the control (a fresh
-        # hashtable, as it always was: that copy fixes the key order the JSON comes out in).
+        # The bag goes into the control as a fresh copy (that copy fixes the key order the JSON comes out in).
+        # Nested values are fine since 2.0 - the engine reads objects - up to a depth the definition can carry;
+        # deeper than 16 levels is a mistake (an object graph with cycles, a whole process table) and is left
+        # out with a warning. Scalars, the vast majority, are settled inline; only a collection pays the walk.
         $bag = @{}
         foreach ($k in $Props.Keys) {
             $v = $Props[$k]
-            $bag[$k] = $v
-            if ($null -eq $v -or $v -is [string] -or $v -is [ValueType]) { continue }
-            if (_TestNestedValue $v) {
-                Write-Warning ((
-                    "PoshUI: -Properties['{0}'] on {1}{2} is a nested object. Nested values do not " +
-                    "round-trip through the UI definition; use the dedicated parameter " +
-                    "(-Nodes/-Datasets/-Items/-Choices) instead.") -f $k, $Type, $(if ($name) { " '$name'" }))
+            if ($null -ne $v -and $v -isnot [string] -and $v -isnot [ValueType] -and (_NestingDepth $v 0) -gt 16) {
+                Write-Warning (("PoshUI: -Properties['{0}'] on {1}{2} nests deeper than 16 levels; the definition " +
+                    "cannot carry it, so it is left out.") -f $k, $Type, $(if ($name) { " '$name'" }))
+                continue
             }
+            $bag[$k] = $v
         }
         $ctrl.Properties = $bag
     }
@@ -133,14 +127,4 @@ function script:_AddCanvasControl {
     if ($stack -and $stack.Count -gt 0) { $stack.Peek().Add($ctrl) }
     else                                { $ctx.CurrentStep.Controls.Add($ctrl) }
     $ctrl
-}
-
-# True when a property value is (or contains, at any depth) a dictionary or object that the definition's
-# flat Properties bag cannot carry. Called only for collection values; scalars never get here.
-function script:_TestNestedValue($x) {
-    if ($x -is [System.Collections.IDictionary] -or $x -is [System.Management.Automation.PSCustomObject]) { return $true }
-    if ($x -is [System.Collections.IEnumerable] -and $x -isnot [string]) {
-        foreach ($e in $x) { if (_TestNestedValue $e) { return $true } }
-    }
-    $false
 }

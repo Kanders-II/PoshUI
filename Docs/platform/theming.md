@@ -1,59 +1,62 @@
 # Platform Theming
 
-PoshUI features a native Windows 11-style theming system that supports both Light and Dark modes. The theme can be configured to follow the system settings or forced to a specific style.
+PoshUI renders a native Windows 11-style look in a light and a dark mode. The mode can follow the system setting
+or be forced, and it switches live, in place, without restarting the app.
 
-| Light Theme | Dark Theme |
-|-------------|------------|
-| ![Dashboard Light](../images/visualization/Dashboard_Charts_Light_1.png) | ![Dashboard Dark](../images/visualization/Dashboard_ComputerMaintenance_Dark.png) |
-
-## Theme Modes
+## Theme modes
 
 | Mode | Description |
 |------|-------------|
-| `Auto` | **(Default)** Automatically detects the Windows system theme from the registry. |
-| `Light` | Forces a high-contrast light theme with white backgrounds and grey borders. |
-| `Dark` | Forces a modern dark theme with deep charcoal backgrounds and vibrant accents. |
+| `Auto` | **(Default)** Follows the Windows app theme setting. |
+| `Light` | A clean, high-contrast light theme. |
+| `Dark` | A low-light theme with vibrant accents. |
 
-## Setting the Theme
+## Setting the theme
 
-You can set the theme during initialization or later using branding cmdlets.
-
-### During Initialization
+### When the app starts
 ```powershell
-New-PoshUIWizard -Title "Setup" -Theme "Dark"
+New-PoshUICanvas -Title 'Setup' -Theme Dark
 ```
 
-### Using Set-UIBranding
+### In the definition, later
 ```powershell
-Set-UIBranding -Theme "Light"
+Set-UITheme -Mode Light
 ```
 
-## How It Works
+### While the app runs
+The **sun/moon toggle** in the title bar switches the mode. From an action:
 
-The C# engine (`PoshUI.exe`) uses WPF **ResourceDictionaries** to manage themes. When the theme is set to `Auto`, the engine reads the following registry key to determine the user's preference:
+```powershell
+Add-UICanvasButton 'Toggle theme' -Action { Set-UICanvasTheme Toggle }   # or Light / Dark
+$mode = Get-UICanvasTheme                                                # inside an action
+```
+
+The switch is live: every page, card, chart and secondary window's title bar follows it in place.
+
+## Presets and accents
+
+```powershell
+Set-UITheme -Preset Slate -Accent Sky | Out-Null
+```
+
+Presets: `Dark`, `Light`, `Midnight`, `Slate`. Accents: `Indigo`, `Emerald`, `Sky`, `Amber`, `Rose`, `Violet`,
+`Cyan`, `Orange`. Explicit `-Theme` slots still win over a preset.
+
+## How it works
+
+The engine keeps its theme in WPF **ResourceDictionaries** (both theme files declare the same keys) and builds
+its controls on live brushes, which is what lets a switch recolour the open page in place. With `Auto`, the engine
+reads the user's preference from:
 
 - **Key**: `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`
 - **Value**: `AppsUseLightTheme` (0 = Dark, 1 = Light)
 
-## UI Elements Affected
+## Dual-mode custom palettes
 
-The theming system applies consistently to all visual elements:
-- **Window Chrome**: Title bar and borders.
-- **Sidebar**: Background, selection highlights, and text.
-- **Form Controls**: Backgrounds, borders, focus states, and placeholder text.
-- **Dashboard Cards**: Backgrounds, shadows, and metric values.
-- **Execution Console**: Background and text colors (optimized for readability).
-
-## Theme Toggle *(v1.3.0)*
-
-A **sun/moon toggle button** in the title bar allows users to switch between light and dark themes at runtime. The toggle is always available and works with both built-in and custom themes.
-
-## Dual-Mode Custom Themes *(v1.3.0)*
-
-Use `Set-UITheme` to define **independent color palettes** for light and dark modes. The engine applies the correct palette automatically based on the active theme, and custom colors persist when the user toggles between modes.
+`Set-UITheme -Light @{...} -Dark @{...}` defines **independent palettes** for the two modes. The engine applies the
+one that matches the active mode, and both persist across a switch.
 
 ```powershell
-# Define different palettes for each mode
 Set-UITheme -Light @{
     Background        = '#FFF0F5'
     AccentColor       = '#E91E63'
@@ -69,45 +72,48 @@ Set-UITheme -Light @{
 }
 ```
 
-### Available Color Slots
+### Available colour slots
 
 | Slot | Description |
 |------|-------------|
 | `Background` | Outermost window background |
 | `ContentBackground` | Main content area background |
-| `CardBackground` | Card surface color |
+| `CardBackground` | Card surface colour |
 | `SidebarBackground` | Sidebar panel background |
-| `SidebarText` | Sidebar text color |
+| `SidebarText` | Sidebar text colour |
 | `SidebarHighlight` | Active sidebar item highlight |
-| `TextPrimary` | Primary text color |
+| `TextPrimary` | Primary text colour |
 | `TextSecondary` | Secondary/muted text |
 | `AccentColor` | Primary accent (buttons, highlights) |
-| `ButtonBackground` | Button fill color |
-| `ButtonForeground` | Button text color |
+| `ButtonBackground` | Button fill colour |
+| `ButtonForeground` | Button text colour |
 | `InputBackground` | Text input background |
 | `InputBorder` | Text input border |
-| `BorderColor` | General border color |
+| `BorderColor` | General border colour |
 | `TitleBarBackground` | Title bar background |
 | `TitleBarText` | Title bar text |
 | `SuccessColor` | Success state indicators |
 | `WarningColor` | Warning state indicators |
 | `ErrorColor` | Error state indicators |
-| `HeadingForeground` | Heading text color |
-| `BodyForeground` | Body text color |
-| `SecondaryForeground` | Secondary text color |
+| `HeadingForeground` | Heading text colour |
+| `BodyForeground` | Body text colour |
+| `SecondaryForeground` | Secondary text colour |
 
-Only specify the slots you want to override. Unspecified slots use the built-in theme defaults.
+Only specify the slots you want to override. Unspecified slots use the built-in defaults.
 
-## Custom Colors on Controls
+## Colours on controls
 
-Some controls also accept custom hex color overrides directly:
+Many controls take colours directly (`-Background`, `-Foreground`, `Set-UICanvasProperty ... Foreground`). Such a
+colour is written for one mode. `Set-UITheme -ColorMap @{ '#0D1420' = '#FFFFFF' }` says what each becomes in the
+other mode, and a switch recolours them in place, both ways.
 
 ```powershell
-Add-UICard -Step 'Config' -Title 'Success' -BackgroundColor '#0078D4' -ContentColor '#FFFFFF'
+Add-UICanvasCard -Background '#0D1420' -Children { Add-UICanvasLabel 'Status' -Foreground '#E2E8F0' }
+Set-UITheme -ColorMap @{ '#0D1420' = '#FFFFFF'; '#E2E8F0' = '#0F172A' } | Out-Null
 ```
 
 ::: tip
-When using custom colors, ensure they maintain high contrast for accessibility in both light and dark environments.
+When you set colours yourself, check the contrast in both modes before you ship.
 :::
 
 Next: [Validation](./validation.md)

@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-11-07
+
+One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
+compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
+for 1.5 run unchanged. 1.5.3 stays available as the last release with the three modules.
+
+### Removed
+- **PoshUI.Wizard, PoshUI.Dashboard and PoshUI.Workflow**, their engine views, view models, services and model
+  fields, their tests, doc pages, examples and release-package entries. Git history keeps them; 1.5.3 is the
+  release to use for a script that still needs them. `Add-UICanvasWorkflow -Engine` keeps the engine-native
+  workflow runner (steps on their own runspace, retry, timeouts, skip conditions, reboot-resume).
+- The engine's `.ps1` input (reflection over a script's `param()` block) and the `--unrestricted` switch. The
+  engine takes one input: a Canvas definition (`.json`).
+- The `Events` list on a control in the definition: the engine fires by the presence of `Action` and `OnChange`.
+
+### Changed
+- **Data goes over as objects.** The engine reads the definition with its own bounded parser (nesting 64, 10 MB,
+  a typed error naming the position of bad input) instead of a serializer that could not carry nested values.
+  A `-Properties` value may nest (hashtables, arrays, PSCustomObjects) up to 16 levels; deeper is left out with
+  a warning instead of the old "nested values do not round-trip" warning. `-Items`, `-Nodes`, `-Datasets`,
+  toolbar `-Links`/`-Actions`, footer `-Links`, menu `-Items`, `New-UICanvasState`, `New-UICanvasWindow -Content`
+  and `-Engine` workflow steps travel as objects; the engine still reads the 1.5 `*Json` string keys in 2.0 (they
+  go in 2.1). A 1.5.3 definition still loads: unknown keys are ignored.
+- **DataGrid rows are projected** to the `-Columns` (or the first row's properties) as scalars before they leave
+  the script, so a `Get-Process` or `Import-Csv` row no longer drags its object graph into the definition.
+- **App mode hands the definition over in-process.** A script running inside its own app (`New-PoshUIApp`) gives
+  the engine the definition as the objects it already is and gets the values straight back: no definition or
+  result file in `%TEMP%`. A launcher built before 2.0 still gets the file hand-off.
+- **Gated actions toast their first error.** An `-Action`, `-OnChange` or state watcher that writes an error no
+  longer fails only into the log. `-Refresh` ticks stay log-only.
+- `Add-UICanvasScriptCard` is built on `-Async` (below) instead of wrapping its script in `Start-UICanvasAsync`.
+- The engine assembly's description no longer calls itself the legacy version; version 2.0.0.0. The module
+  requires engine 2.0.0.
+
+### Added
+- **The async lane, as a contract.** `-Async` on `Add-UICanvasButton`, `Add-UICanvasShortcut`,
+  `Add-UICanvasControl`, `Add-UICanvasPanel`/`Card` (`-Action`) and `Watch-UICanvasState`, and `Async = $true` on
+  a toolbar action, footer link or menu item, runs that action as a background job named after the control: its
+  own runspace, the control disabled until it ends, a second start while it runs refused with a toast.
+  `Start-UICanvasAsync` gained `-Name`, `-Label` and `-PassThru`; `Stop-UICanvasAsync` (cooperative) and
+  `Get-UICanvasAsync` (Name, Label, Started, Seconds, Stopping) are new. The contract: the block travels as text
+  to a fresh runspace (no gate variables, no closures, no `$using:`); results come back only through
+  `Set-UICanvasState` / `Set-UICanvasValue` / `Set-UICanvasProperty`; one job per name; every error is logged
+  under the job's name and the first is toasted; closing the window stops every job.
+- **Strict trust**, opt-in: `POSHUI_TRUST=strict` or `"Trust": "Strict"` in an app's `.app.json` refuses island
+  markup that can reach code (`x:Code`, `ObjectDataProvider`, `clr-namespace:`, `x:FactoryMethod`, `x:Static`)
+  with a chip and an audit entry, keeps island and markdown `-Path` reads inside the app folder, turns the
+  reflection fallback of `Set-UICanvasProperty` off, and audits an unsigned engine. At default trust the same
+  markup is built with a warning in the log.
+- **The engine's signature is checked**: the module warns at import when the engine it would launch is not the
+  signed build (`POSHUI_SKIP_SIGCHECK=1` silences it for a development build); the engine checks its own
+  Authenticode signature at startup (`POSHUI_SIGNATURE_MODE`: Disabled in debug builds, Warn in release builds,
+  Enforce refuses to start unsigned).
+- A test harness for the engine itself (`Tests\Test-CanvasEngine.ps1`, the `EngineTests` gate task) and a window
+  smoke test of the async lane (`Tests\Test-CanvasAsync.ps1`, the `AsyncSmoke` task).
+
+### Security
+- The definition file the module writes to `%TEMP%\PoshUI` has a random name and an ACL naming the current user
+  alone; the folder has inheritance off. The result file, the test probe and a workflow's resume state are
+  written by the engine the same way. The probe masks password fields.
+- Every value the module bakes into generated code (a `-NavigateTo` title, a wizard `-Next`, a `-Require` name,
+  a picker caption or filter, a page name in a toolbar, footer or menu entry) goes through one escape and arrives
+  as a single string constant; a composite cmdlet's `-Name` may not contain a quote or a line break.
+- Password values keep travelling DPAPI-protected (current user) and arrive as `SecureString`; a corrupt token
+  yields an empty `SecureString`, never the token text.
+
+### Later
+- Run-time add and remove of controls, and an engine install with a version pin, are the next model-level
+  pieces; they come on the cleaned engine, not in 2.0.
+- The `*Json` string keys the engine still reads for 1.5 definitions go in 2.1.
+
 ## [1.5.3] - 2026-11-06
 
 ### Fixed

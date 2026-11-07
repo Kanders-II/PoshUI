@@ -47,38 +47,7 @@ namespace Launcher
             }
         }
 
-        private void NextButton_Click(object sender, RoutedEventArgs e)
-        {
-            var viewModel = DataContext as MainWindowViewModel;
-            if (viewModel?.NextCommand?.CanExecute(null) ?? false)
-            {
-                viewModel.NextCommand.Execute(null);
-            }
-        }
-
-        private void PrevButton_Click(object sender, RoutedEventArgs e)
-        {
-            var viewModel = DataContext as MainWindowViewModel;
-            if (viewModel?.PreviousCommand?.CanExecute(null) ?? false)
-            {
-                viewModel.PreviousCommand.Execute(null);
-            }
-        }
-
         // Handler for navigating hyperlinks
-        private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(e.Uri.AbsoluteUri);
-                e.Handled = true;
-            }
-            catch (Exception ex)
-            {
-                // Log or handle the error appropriately (e.g., show a message box)
-                MessageBox.Show($"Could not open link: {ex.Message}", "Navigation Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
@@ -128,19 +97,6 @@ namespace Launcher
                         SidebarBorder.Visibility = Visibility.Visible;
                     }
                     LoggingService.Info($"[SIDEBAR] After: Column={SidebarColumn.Width}, Border Width={SidebarBorder.Width}, Visibility={SidebarBorder.Visibility}", component: "MainWindow");
-                }
-            }
-        }
-
-        private void ListBox_Loaded(object sender, RoutedEventArgs e)
-        {
-            if (sender is ListBox listBox)
-            {
-                // Check if the behavior is applied
-                var selectedItems = Behaviors.ListBoxSelectionBehavior.GetSelectedItems(listBox);
-                if (selectedItems != null)
-                {
-                    LoggingService.Debug($"ListBox '{listBox.Name}' loaded with {selectedItems.Count} selected items", component: "MainWindow");
                 }
             }
         }
@@ -310,24 +266,6 @@ namespace Launcher
                 // Window is really closing — tear down the canvas runspace + live-refresh timers.
                 viewModel.ShutdownCanvas();
             }
-        }
-
-        private void ExportButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Show context menu when export button is clicked
-            var button = sender as Button;
-            if (button?.ContextMenu != null)
-            {
-                button.ContextMenu.PlacementTarget = button;
-                button.ContextMenu.IsOpen = true;
-            }
-        }
-
-        private void DataGrid_Sorting(object sender, DataGridSortingEventArgs e)
-        {
-            // Allow default sorting behavior
-            // This event handler is here to ensure the XAML reference is valid
-            // The DataGrid will handle sorting automatically
         }
 
         private void ToggleSidebarButton_Click(object sender, RoutedEventArgs e)

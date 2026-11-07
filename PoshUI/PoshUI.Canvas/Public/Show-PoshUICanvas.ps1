@@ -21,12 +21,13 @@ function Show-PoshUICanvas {
     if ($Validate -or $env:POSHUI_CANVAS_NOLAUNCH -eq '1') {
         $json = $ui | ConvertTo-Json -Depth 32
         $parsed = $json | ConvertFrom-Json    # throws if the definition isn't valid JSON
-        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) 'PoshUI'
-        [void][System.IO.Directory]::CreateDirectory($tempDir)
-        # An external tool can set POSHUI_CANVAS_DEFINITION_OUT to choose where the definition lands.
-        $jsonPath = if ($env:POSHUI_CANVAS_DEFINITION_OUT) { $env:POSHUI_CANVAS_DEFINITION_OUT }
-                    else { Join-Path $tempDir ("validate_{0}.json" -f ([guid]::NewGuid().ToString('N'))) }
-        [System.IO.File]::WriteAllText($jsonPath, $json, (New-Object System.Text.UTF8Encoding $false))
+        # An external tool can set POSHUI_CANVAS_DEFINITION_OUT to choose where the definition lands (a plain write
+        # there); otherwise a file only this user can read, in %TEMP%\PoshUI.
+        if ($env:POSHUI_CANVAS_DEFINITION_OUT) {
+            $jsonPath = $env:POSHUI_CANVAS_DEFINITION_OUT
+            [System.IO.File]::WriteAllText($jsonPath, $json, (New-Object System.Text.UTF8Encoding $false))
+        }
+        else { $jsonPath = New-SecureTempFile -Prefix 'validate' -Content $json }
         return [pscustomobject]@{
             Validated  = $true
             JsonPath   = $jsonPath
@@ -37,21 +38,22 @@ function Show-PoshUICanvas {
     }
 
     # App mode: this script is running INSIDE PoshUI.exe (an app launched from its own exe, e.g.
-    # MyApp.exe). Show the window in that process instead of starting a second one. Everything around
-    # the hand-off - the definition file, the .result.json, the cleanup - is the normal path below.
+    # MyApp.exe). Show the window in that process instead of starting a second one.
     $appHost = $Global:__PoshUIAppHost
     if ($null -ne $appHost) {
-        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) 'PoshUI'
-        [void][System.IO.Directory]::CreateDirectory($tempDir)
-        $jsonPath = Join-Path $tempDir ("canvas_{0}.json" -f ([guid]::NewGuid().ToString('N')))
-        # Written the one way every host agrees on: UTF-8 without a BOM (Set-Content -Encoding UTF8 writes one under Windows PowerShell).
-        [System.IO.File]::WriteAllText($jsonPath, ($ui | ConvertTo-Json -Depth 32), (New-Object System.Text.UTF8Encoding $false))
         if ($NoWait) {
             Write-Warning 'Show-PoshUICanvas -NoWait is not available when the app runs from its launcher; showing and waiting instead.'
         }
         # In app mode the engine IS this process: its working folder follows the script's current location, so a
         # relative -Path on a control resolves where the author stands.
         try { [System.Environment]::CurrentDirectory = $PWD.ProviderPath } catch { }
+        # 2.0: the definition goes over as the objects it already is and the values come straight back - nothing
+        # touches %TEMP%. A launcher built before 2.0 has no ShowDefinition; it still gets the file hand-off below.
+        if ($appHost.PSObject.Methods['ShowDefinition']) {
+            $resultJson = $appHost.ShowDefinition($ui, [string]$MyInvocation.PSCommandPath)
+            return (ConvertFrom-UICanvasResult -Json $resultJson)
+        }
+        $jsonPath = New-SecureTempFile -Prefix 'canvas' -Content ($ui | ConvertTo-Json -Depth 32)   # user-only, UTF-8 without a BOM
         try { $appHost.ShowCanvas($jsonPath) }
         catch { Remove-Item $jsonPath -Force -ErrorAction SilentlyContinue; throw }
         return (Read-UICanvasResult -JsonPath $jsonPath)
@@ -78,8 +80,9 @@ function Show-PoshUICanvas {
     }
     catch { }   # housekeeping must never stop the app from launching
 
-    $jsonPath = Join-Path $tempDir ("canvas_{0}.json" -f ([guid]::NewGuid().ToString('N')))
-    [System.IO.File]::WriteAllText($jsonPath, ($ui | ConvertTo-Json -Depth 32), (New-Object System.Text.UTF8Encoding $false))   # UTF-8, no BOM, on every host
+    # A file only this user can read (2.0), UTF-8 without a BOM on every host; the engine reads it once and the
+    # result comes back beside it the same way.
+    $jsonPath = New-SecureTempFile -Prefix 'canvas' -Content ($ui | ConvertTo-Json -Depth 32)
 
     $argList = @("`"$jsonPath`"")
     if ($AppDebug) { $argList += '--debug' }
@@ -103,9 +106,7 @@ function script:Read-UICanvasResult {
     try {
         if (Test-Path $resultPath) {
             try {
-                $result = Get-Content $resultPath -Raw | ConvertFrom-Json
-                # Password fields are DPAPI-protected by the engine (prefix 'PoshUISecure:'); unprotect to SecureString.
-                $result = Convert-UICanvasSecrets $result
+                $result = ConvertFrom-UICanvasResult -Json (Get-Content $resultPath -Raw)
                 Remove-Item $resultPath -Force -ErrorAction SilentlyContinue   # don't leave the result on disk
                 return $result
             }
@@ -118,6 +119,15 @@ function script:Read-UICanvasResult {
         # block so it is dropped on every path, including the early return above.
         Remove-Item $JsonPath -Force -ErrorAction SilentlyContinue
     }
+}
+
+# One result, whichever way it arrived - the .result.json beside a definition file, or the text the in-process
+# launcher hands back: parsed, with password fields (DPAPI-protected by the engine, prefix 'PoshUISecure:')
+# unprotected to SecureStrings. Null when the window closed without a submit.
+function script:ConvertFrom-UICanvasResult {
+    param([string]$Json)
+    if ([string]::IsNullOrWhiteSpace($Json)) { return $null }
+    Convert-UICanvasSecrets ($Json | ConvertFrom-Json)
 }
 
 function script:Convert-UICanvasSecrets {

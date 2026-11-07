@@ -39,6 +39,9 @@ namespace Launcher.AppMode
         [DataMember(Name = "Script")] public string Script { get; set; }
         [DataMember(Name = "Arguments")] public List<string> Arguments { get; set; }
         [DataMember(Name = "RequireAdmin")] public bool RequireAdmin { get; set; }
+        /// <summary>"Default" (absent) or "Strict": see Launcher.Services.TrustPolicy. The environment (POSHUI_TRUST) can
+        /// only tighten it.</summary>
+        [DataMember(Name = "Trust")] public string Trust { get; set; }
         [DataMember(Name = "Icon")] public string Icon { get; set; }
         [DataMember(Name = "LogDirectory")] public string LogDirectory { get; set; }
         [DataMember(Name = "Shortcuts")] public List<AppShortcut> Shortcuts { get; set; }

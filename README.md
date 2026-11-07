@@ -8,7 +8,7 @@
 
 
 
-[![Version](https://img.shields.io/badge/version-1.5.3-blue.svg)](https://github.com/Kanders-II/PoshUI/releases)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/Kanders-II/PoshUI/releases)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-purple.svg)](https://dotnet.microsoft.com/download/dotnet-framework/net48)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1-blue.svg)](https://docs.microsoft.com/en-us/powershell/)
@@ -19,12 +19,15 @@
 
 ## Welcome to PoshUI
 
-PoshUI is a PowerShell UI framework that brings professional interfaces to your automation scripts. Create step-by-step wizards, live monitoring dashboards, and automated workflows—all with PowerShell cmdlets you already know.
+PoshUI is a PowerShell UI framework that brings professional interfaces to your automation scripts. One module,
+PoshUI.Canvas, and one engine, PoshUI.exe: a single `.ps1` lays out a Windows 11-style app from nearly 90
+cmdlets, and the engine renders it and runs the script's actions. No WPF, XAML or C# knowledge required.
 
-This is my contribution to the PowerShell community, combining the flexibility of PowerShell with the polish of WPF to create something that IT professionals can actually use in their daily work. Built with object-oriented programming principles, it focuses on maintainable, modular code while keeping the end-user experience simple and intuitive.
+This is my contribution to the PowerShell community, combining the flexibility of PowerShell with the polish of WPF to create something that IT professionals can actually use in their daily work.
 
 **What PoshUI Does:**  
-Turn your PowerShell automation into professional Windows 11-style wizards, dashboards, workflows, and free-form apps—using familiar PowerShell cmdlets. No WPF, XAML, or C# knowledge required.
+Turn your PowerShell automation into professional free-form apps — wizards, dashboards, workflows, consoles and
+tools in one page or many — using familiar PowerShell cmdlets, and ship each one as its own `.exe`.
 
 **Who It's For:**  
 IT professionals, system administrators, and DevOps engineers who want to make their automation accessible to help desk teams, colleagues, and end users who prefer a GUI over a command line.
@@ -32,10 +35,10 @@ IT professionals, system administrators, and DevOps engineers who want to make t
 ## See what you can build
 
 <p align="center">
-  <img src="Images/launchpad.gif" alt="Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live switch to the light theme" width="900">
+  <img src="Images/launchpad.gif" alt="Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live theme switch" width="900">
 </p>
 
-*Launchpad, the learning example in 1.5.1: a complete PoshUI app in half a minute.*
+*Launchpad, the learning example: a complete PoshUI app in half a minute.*
 
 Everything in that clip is PowerShell. You don't build a page for each script: Launchpad reads the script's
 comment help and `param()` block and builds its page and form for you, and the output streams in as it runs. The workflow stops at an
@@ -43,33 +46,29 @@ approval, waits (it would survive closing the app), and picks up again from the 
 live. The scripts inside are stand-ins; the structure is what you take away.
 → [Structuring an App: Building Launchpad](Docs/agent/17-structuring-an-app.md)
 
-## 🆕 What's new in 1.5
+## 🆕 What's new in 2.0
 
-- **Learn how a whole app is built.** *(1.5.1)* Launchpad is laid out as a real project, to study and copy: a
-  front end that only draws, a back end with no UI in it, pages built from ordinary scripts, workflows that can
-  wait for an approval, run history, a check script and tests. → [Guide](Docs/agent/17-structuring-an-app.md)
-- **Ship your script as an app.** *(1.5.0)* `New-PoshUIApp` makes `MyApp.exe` with your icon, an admin prompt if
-  it needs one, and Desktop/Start-menu shortcuts. Users double-click it: no `.ps1`, no console window, no
-  re-signing. → [How to](Docs/agent/11-staging-and-delivery.md#launching)
-- **Live light and dark.** *(1.5.0)* The title-bar toggle and `Set-UICanvasTheme Toggle` switch the whole app in
-  place, and since 1.5.1 every window's title bar follows the theme too.
-- **Pictures in your how-tos.** *(1.5.1)* `Add-UICanvasMarkdown` shows the PNGs a markdown file points to, full
-  width with a caption, so a how-to can carry the diagram that explains it.
-- **Pick several rows.** *(1.5.1)* `Add-UICanvasDataGrid -Properties @{ SelectionMode = 'Multiple' }`, and
-  `Get-UICanvasValue` returns every row picked.
-- **Fixes** for data grids, light/dark switching, launchers started from PowerShell 7, the folder dialog and the
-  number field. Release notes: [1.5.1](RELEASE_NOTES_v1.5.1.md) · [1.5.0](RELEASE_NOTES_v1.5.0.md) ·
-  [download](https://github.com/Kanders-II/PoshUI/releases)
+- **One module, one engine.** PoshUI.Canvas is PoshUI. The three modules that rendered through compiled views
+  (Wizard, Dashboard, Workflow) left with 2.0, and the engine that carried both worlds is half the size it was.
+  Canvas scripts written for 1.5 run unchanged; 1.5.3 stays available for the old modules.
+  → [Migration guide](Docs/changelogs/migration-guide.md)
+- **Data goes over as objects.** `-Properties` values may nest, data-grid rows are projected to their columns
+  before they leave the script, and an app built with `New-PoshUIApp` hands its definition to the engine
+  in-process with nothing written to `%TEMP%`.
+- **The async lane, as a contract.** `-Async` on a button, shortcut, panel, card or state watcher runs its action
+  as a named background job; `Start-UICanvasAsync -Name`, `Get-UICanvasAsync` and `Stop-UICanvasAsync` manage
+  jobs; every error is logged under the job's name and the first is toasted.
+  → [Runtime & Interactivity](Docs/agent/03-runtime-and-interactivity.md)
+- **Security you can point at.** User-only temp files, escaped generated code, a signature check on the engine,
+  and an opt-in strict trust that refuses island markup that can reach code.
+  → [Security / trust model](Docs/Canvas-Reference.md#security--trust-model)
+- Full notes: [CHANGELOG](CHANGELOG.md) · [download](https://github.com/Kanders-II/PoshUI/releases)
 
 ---
 
-## Four PowerShell Modules
+## PoshUI.Canvas
 
-PoshUI provides four independent modules, each designed for a specific use case:
-
-### PoshUI.Canvas *(new in v1.4.0)*
-**Free-form apps** — lay out anything, anywhere, with no fixed shell. Where the other three modules give you an
-opinionated frame, Canvas gives you a blank page and nearly 90 cmdlets.
+**Free-form apps** — lay out anything, anywhere, with no fixed shell: a blank page and nearly 90 cmdlets.
 
 <p align="center">
   <img src="Images/canvas-showcase.gif" alt="PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar" width="900">
@@ -95,44 +94,22 @@ Add-UICanvasButton 'Greet' -Style Accent -Action {
 Show-PoshUICanvas
 ```
 
-Canvas can express all three of the patterns below in one page — plus tabs, menus, splitters, live reactive
-state, charts, animation, secondary windows, and a raw-XAML escape hatch for anything the cmdlets don't cover.
+One page can be a **wizard** (`Add-UICanvasWizardNav` gates each step on its required fields), a **dashboard**
+(metric cards, charts, data grids, script cards that stream a script's output) or a **workflow**
+(`Add-UICanvasWorkflow`), and most apps mix them — plus tabs, menus, splitters, live reactive state, animation,
+secondary windows, and a raw-XAML escape hatch for anything the cmdlets don't cover.
 
 Its **engine-native workflow runner** (`-Engine`) runs steps on their own runspace, so progress and elapsed time
 stay live during a long step, with per-step retry, timeouts, skip conditions and reboot-resume.
 
-**Ship it as an app** *(v1.5.0)*: `New-PoshUIApp` turns the script into `MyApp.exe` — a signed copy of
-PoshUI.exe plus a small `MyApp.app.json` naming the script, icon, admin requirement and shortcuts. Users
-double-click it or a Start-menu shortcut; no `powershell.exe`, no console window, no re-signing per app.
+**Ship it as an app**: `New-PoshUIApp` turns the script into `MyApp.exe` — a signed copy of PoshUI.exe plus a
+small `MyApp.app.json` naming the script, icon, admin requirement, trust level and shortcuts. Users double-click
+it or a Start-menu shortcut; no `powershell.exe`, no console window, no re-signing per app.
 → **[Staging & Delivery](Docs/agent/11-staging-and-delivery.md#launching)**
 
 Because it's flat, declarative, single-file and build-free, Canvas is also an unusually good target to develop
 for **with an AI assistant** — see the [Agent Authoring Guide](Docs/agent/README.md), a context pack written to
 be handed to a model. → **[About Canvas](Docs/canvas/about.md)**
-
-### PoshUI.Wizard
-**Step-by-step guided interfaces** for configuration, deployment, and setup tasks.  
-Perfect for collecting user input with validation, then executing your automation logic.
-
-**Full-color PNG emoji icons** in sidebar navigation, banners, and cards *(v1.3.0)*:
-
-![Wizard Emoji Icons](Docs/images/visualization/Wizard_EmojiIcons_Dark.png)
-
-### PoshUI.Dashboard
-**Real-time monitoring interfaces** with metrics, charts, and interactive tools.  
-Build card-based dashboards that display KPIs, visualize data, and turn scripts into clickable tools.
-
-![Dashboard Example](Docs/images/visualization/Dashboard_ComputerMaintenance_Dark.png)
-
-**ScriptCards** turn PowerShell scripts into clickable tools for end users — with PNG icons:
-
-![ScriptCard Example](Docs/images/visualization/Dashboard_ScriptCards_Dark.png)
-
-### PoshUI.Workflow
-**Multi-step automation** with progress tracking and reboot/resume capabilities.  
-Orchestrate complex processes like server deployments, software installations, and maintenance tasks.
-
-![Workflow Example](Docs/images/visualization/Workflow.png)
 
 ---
 
@@ -143,14 +120,14 @@ Orchestrate complex processes like server deployments, software installations, a
 **Requirements:**
 - Windows 10/11 or Windows Server 2016+ (x64)
 - .NET Framework 4.8 (pre-installed on Windows 10+)
-- Windows PowerShell 5.1 (included with Windows)
+- Windows PowerShell 5.1 (included with Windows); PowerShell 7 works for authoring
 
 **Download:**
 1. Download the latest release from [GitHub Releases](https://github.com/Kanders-II/PoshUI/releases)
 2. Extract and unblock files: `Get-ChildItem -Recurse | Unblock-File`
 
-**Or build from source.** This repository holds the source. The PowerShell modules run as they are; the WPF
-engine they drive (`PoshUI.exe`) is built from `Launcher\`, which is SDK-style with no third-party packages, so
+**Or build from source.** This repository holds the source. The PowerShell module runs as it is; the WPF
+engine it drives (`PoshUI.exe`) is built from `Launcher\`, which is SDK-style with no third-party packages, so
 the .NET SDK alone is enough:
 
 ```powershell
@@ -159,57 +136,50 @@ cd PoshUI
 dotnet build Launcher\Launcher.csproj -c Release
 ```
 
-The build writes `PoshUI\bin\PoshUI.exe` — where the modules already look for it, so there is nothing to copy
-afterwards. See [Building from Source](Docs/development/building-from-source.md).
+The build writes `PoshUI\bin\PoshUI.exe` — where the module already looks for it, so there is nothing to copy
+afterwards. See [Building from Source](Docs/development/building-from-source.md). A build you make yourself is
+not signed; the module says so once at import (`POSHUI_SKIP_SIGCHECK=1` silences it).
 
 ### Simple Example
 
 ```powershell
-# Import the Wizard module
-Import-Module .\PoshUI\PoshUI.Wizard\PoshUI.Wizard.psd1
+Import-Module .\PoshUI\PoshUI.Canvas\PoshUI.Canvas.psd1
 
-# Create a wizard
-New-PoshUIWizard -Title 'Server Setup' -Theme 'Auto'
-
-# Add a step
-Add-UIStep -Name 'Config' -Title 'Configuration' -Order 1
-
-# Add controls
-Add-UITextBox -Step 'Config' -Name 'ServerName' -Label 'Server Name' -Mandatory
-Add-UIDropdown -Step 'Config' -Name 'Environment' -Label 'Environment' `
-    -Choices @('Dev', 'Test', 'Prod') -Mandatory
-
-# Execute with optional script body
-Show-PoshUIWizard -ScriptBody {
-    Write-Host "Configuring $ServerName in $Environment..." -ForegroundColor Cyan
-    # Your automation logic here
+New-PoshUICanvas -Title 'Server Setup' -Theme Auto
+Add-UICanvasPage -Title 'Config' -Layout VStack
+Add-UICanvasTextBox -Name ServerName -Placeholder 'Server name'
+Add-UICanvasDropdown -Name Environment -Choices @('Dev', 'Test', 'Prod')
+Add-UICanvasButton 'Configure' -Style Accent -Async -Action {
+    # runs as a background job: the window stays live, the button is disabled until it ends
+    $server = Get-UICanvasValue -Name ServerName
+    $env    = Get-UICanvasValue -Name Environment
+    Start-Sleep -Seconds 2                      # your automation logic here
+    Show-UICanvasToast -Message "Configured $server in $env" -Severity success
 }
+Add-UICanvasWizardNav -Require 'ServerName', 'Environment'   # Finish: submits the values
+
+$result = Show-PoshUICanvas
+$result.ServerName
 ```
 
 ---
 
 ## Key Features
 
-- **12+ Input Controls** - TextBox, Dropdown, Password, Date, File/Folder pickers, and more
-- **Dashboard Visualization** - MetricCards, Charts (Bar/Line/Area/Pie), DataGrids, ScriptCards
-- **Dynamic Controls** - Cascading dropdowns with scriptblock data sources
-- **Workflow Automation** - Multi-task execution with progress tracking and reboot/resume
-- **Light/Dark Themes** - Auto-detect system theme or force Light/Dark mode
-- **Theme Toggle** - Sun/moon button in title bar to switch themes at runtime *(v1.3.0)*
-- **Dual-Mode Custom Themes** - Define independent color palettes for light and dark modes *(v1.3.0)*
-- **PNG Icon Support** - Full-color PNG/ICO icons on steps, cards, banners, and branding *(v1.3.0)*
-- **Live Execution Console** - Real-time output display during script execution
+- **Nearly 90 Cmdlets** - Text, numbers, dates, passwords, pickers, dropdowns, lists, grids, trees, tabs, menus, splitters, cards, charts, markdown, images, consoles, and more, in free-form or layout pages
+- **Wizards, Dashboards and Workflows in One Page** - Gated wizard navigation, metric and chart cards, script cards that stream output, and a workflow runner with progress, retry, timeouts, skip conditions and reboot-resume
+- **The Async Lane** - `-Async` runs an action as a named background job; list and stop jobs; every error is logged and toasted *(v2.0)*
+- **Data as Objects** - Nested `-Properties`, projected grid rows, an in-process hand-off in app mode *(v2.0)*
+- **Ship as an App** - `New-PoshUIApp` makes `MyApp.exe` with your icon, an admin prompt if it needs one, and shortcuts
+- **Light/Dark Themes, Live** - Presets, custom palettes for both modes, a title-bar toggle that switches the whole app in place
+- **Declarative Cascading Fields** - Dropdown/ListBox options recompute from other fields with no event wiring
+- **Reactive State** - `New-UICanvasState`, `-Bind`, `Watch-UICanvasState`
+- **Animation & Motion** - `Set-UICanvasAnimate`, transitions, splash pages
+- **Raw XAML Escape Hatch** - Splice any WPF control in, name it, and hand it an `-Actions` scriptblock
+- **Authoring Diagnostics** - Unread properties, duplicate names and controls that fail to build are reported by name, never dropped in silence
+- **Security Hardened** - User-only temp files, escaped generated code, DPAPI-protected secrets, a signature check on the engine, and an opt-in strict trust for island markup *(v2.0)*
 - **CMTrace Logging** - Enterprise-ready audit trails
-- **Security Hardened** - Injection-safe script generation, DPAPI-encrypted workflow state, ACL-restricted temp files, and optional signed-script enforcement *(v1.3.1)*
-- **Free-Form Canvas** - Build any layout from nearly 90 cmdlets in a single script, no XAML or build step *(v1.4.0)*
-- **Engine-Native Workflow Runner** - Steps run on their own runspace with live progress, retry, timeouts, skip conditions, and reboot-resume *(v1.4.0)*
-- **Off-Gate Script Cards** - Long-running tasks stream output live without freezing the rest of the app *(v1.4.0)*
-- **Declarative Cascading Fields** - Dropdown/ListBox options recompute from other fields with no event wiring *(v1.4.0)*
-- **Tabs, Menus, Splitters & Viewbox** - Native cmdlets for the layout chrome that used to require raw XAML *(v1.4.0)*
-- **Master/Detail Grids** - `Add-UICanvasDataGrid -OnChange` fires on row select so a grid can drive a detail pane *(v1.4.0)*
-- **Per-Monitor V2 DPI** - Stays crisp when moved between monitors with different scaling *(v1.4.0)*
-- **Raw XAML Escape Hatch** - Splice any WPF control in, name it, and hand it an `-Actions` scriptblock, so a control the cmdlets do not cover still behaves like one that does *(v1.4.0)*
-- **Authoring Diagnostics** - A `-Properties` key nothing read is logged by name instead of being silently dropped, with a hint when the key is real for a different control *(v1.4.0)*
+- **Per-Monitor V2 DPI** - Stays crisp when moved between monitors with different scaling
 - **Zero Dependencies** - No third-party libraries or NuGet packages
 
 ---
@@ -219,10 +189,10 @@ Show-PoshUIWizard -ScriptBody {
 **Full documentation:** [https://kanders-ii.github.io/PoshUI](https://kanders-ii.github.io/PoshUI)
 
 The complete documentation includes:
-- **Cmdlet Reference** - All PowerShell cmdlets with examples
-- **Module Guides** - Canvas, Wizards, Dashboards, and Workflows
-- **Control Library** - 12+ input and visualization controls
-- **Examples** - Real-world use cases and patterns
+- **Canvas Guide** - Design paradigms, app blueprints, visual design, staging and delivery, structuring an app
+- **Canvas API** - Architecture, controls, runtime, charts, theming, flows, patterns, the control catalog
+- **Cmdlet Reference** - Every cmdlet with examples
+- **Platform** - Architecture, security, logging, theming
 
 **Canvas:** [About Canvas](Docs/canvas/about.md) · [Capability Reference](Docs/Canvas-Reference.md) ·
 [Agent Authoring Guide](Docs/agent/README.md) (context pack for building Canvas apps with an AI assistant)

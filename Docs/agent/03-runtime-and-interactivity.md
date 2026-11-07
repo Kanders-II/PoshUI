@@ -73,18 +73,37 @@ Lock-UICanvasNavigation               # disable back-tracking (e.g. after starti
 Unlock-UICanvasNavigation
 ```
 
-## Async / non-blocking work
+## Async / non-blocking work (the async lane)
 ```powershell
-Add-UICanvasButton 'Scan' -Action {
-    Start-UICanvasAsync {
-        $items = Get-ChildItem C:\ -Recurse -EA SilentlyContinue | Select -First 1000
-        Set-UICanvasState fileCount $items.Count    # update UI from the background job
-        Show-UICanvasToast -Message 'Scan complete' -Severity success
-    }
+# A control's action as a background job: -Async (2.0). The button is disabled until the job ends.
+Add-UICanvasButton 'Scan' -Name scan -Async -Action {
+    $items = Get-ChildItem C:\ -Recurse -EA SilentlyContinue | Select -First 1000
+    Set-UICanvasState fileCount $items.Count    # results go back through the runtime cmdlets
+    Show-UICanvasToast -Message 'Scan complete' -Severity success
 }
+# The same from inside any action or hook: a named job you can list and stop.
+Start-UICanvasAsync -Name scan -Label 'Disk scan' { ... }
+Get-UICanvasAsync                 # Name, Label, Started, Seconds, Stopping - oldest first
+Stop-UICanvasAsync scan           # cooperative; returns at once
 ```
-`Start-UICanvasAsync { }` runs the scriptblock on its own runspace/thread so the UI thread stays responsive.
-Use the runtime cmdlets inside it to push results back.
+`-Async` is on `Add-UICanvasButton`, `Add-UICanvasShortcut`, `Add-UICanvasControl`, `Add-UICanvasPanel`/`Card`
+(`-Action`), `Watch-UICanvasState`, and as `Async = $true` on a toolbar action, footer link or menu item.
+`Add-UICanvasScriptCard` is built on it.
+
+**The contract** (what a job can and cannot do):
+- The block travels as **text** to a fresh STA runspace. It sees none of the gate runspace's variables, no
+  closures, no `$using:`. Bake values in with `[scriptblock]::Create("... '$value' ...")` or read them inside the
+  job with `Get-UICanvasState` / `Get-UICanvasValue`.
+- Results come back **only** through `Set-UICanvasState`, `Set-UICanvasValue` and `Set-UICanvasProperty` (and the
+  toasts/dialogs). Nothing the job returns is read.
+- **One job per name.** A control's job is named after the control; `Start-UICanvasAsync -Name` names its own;
+  unnamed starts are unique. A second start while that name runs is refused with a toast ("'Disk scan' is still
+  running"); `-PassThru` returns the job name, or nothing when refused.
+- **Errors never vanish.** Every error record is logged under the job's name (`[async scan] ...`) and the first
+  one is toasted. A terminating error ends the job; a non-terminating one does not. Gated actions toast their
+  first error too (2.0); `-Refresh` ticks stay log-only.
+- **Stop is cooperative.** `Stop-UICanvasAsync` interrupts `Start-Sleep` and cmdlets at their next check; a
+  process the job started keeps running. Closing the window stops every job the same way.
 
 ### What happens to async work when the window closes
 

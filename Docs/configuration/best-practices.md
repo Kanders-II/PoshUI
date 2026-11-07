@@ -1,84 +1,96 @@
 # Best Practices
 
-Following these best practices will help you create PoshUI interfaces that are professional, reliable, and user-friendly.
+These practices help you build PoshUI apps that are professional, reliable and pleasant to use.
 
-## General Principles
+## General principles
 
-### 1. Module-Specific Focus
-Load only the module you need for your task.
-- Use **Wizard** for guided data collection.
-- Use **Dashboard** for monitoring and visualization.
-- Use **Workflow** for sequential automation tasks.
+### 1. One script, clear parts
+Keep the page definitions (what the app shows) apart from the work (what it does). Put the work in functions or a
+dot-sourced library, and keep actions short: they call into it. The Launchpad example shows the layout:
+[Structuring an App](../agent/17-structuring-an-app.md).
 
-### 2. Hashtable Splatting
-For cmdlets with many parameters (like `New-PoshUIWizard` or `Add-UITextBox`), use hashtable splatting for cleaner, more readable code.
+### 2. Hashtable splatting
+For cmdlets with many parameters, use splatting for cleaner, more readable code.
 
 ```powershell
 $textBoxParams = @{
-    Step = 'Config'
-    Name = 'ServerName'
-    Label = 'Target Server'
+    Name        = 'ServerName'
     Placeholder = 'SRV-01'
-    Mandatory = $true
+    Tooltip     = 'The server to configure'
+    Width       = 320
 }
-Add-UITextBox @textBoxParams
+Add-UICanvasTextBox @textBoxParams
 ```
+
+### 3. Name what you read
+Give every control you read or change a `-Name`. Names are one registry for the whole app: the module warns when
+a second control takes a name already in use.
 
 ---
 
-## Wizard Best Practices
+## Keep the window responsive
 
-### 1. Handle Cancellation
-Always check if the result of `Show-PoshUIWizard` is `$null` before proceeding with your logic.
+### 1. Slow work goes on the async lane
+The gate runs one action at a time. Anything over about 100 ms (a network call, a scan, an install) belongs on
+the async lane: `-Async` on the control, or `Start-UICanvasAsync` from an action.
 
 ```powershell
-$result = Show-PoshUIWizard
+Add-UICanvasButton 'Scan' -Name scan -Async -Action {
+    $rows = Get-ChildItem C:\Logs -File | Select-Object Name, Length
+    Set-UICanvasProperty -Name grid -Property ItemsSource -Value $rows
+}
+```
+
+A job starts in a fresh runspace: read values inside it with `Get-UICanvasValue` / `Get-UICanvasState`, and send
+results back with `Set-UICanvasState` / `Set-UICanvasValue` / `Set-UICanvasProperty`.
+
+### 2. Refresh intervals
+Keep `-Refresh` hooks to milliseconds of work and their interval no shorter than you need: 5-10 seconds is enough
+for most KPIs. A page's timers pause while the page is off screen.
+
+---
+
+## Wizards
+
+### 1. Handle cancellation
+Check the result of `Show-PoshUICanvas` before you go on: it is `$null` when the window closed without a submit.
+
+```powershell
+$result = Show-PoshUICanvas
 if ($null -eq $result) { return }
 ```
 
-### 2. Group Logically
-Organize related fields into steps. A wizard with 3 steps of 4 fields each is better than 1 step with 12 fields.
-
-### 3. Use Descriptions
-Provide helpful subtitle text for steps and `HelpText` for complex controls to guide the user.
+### 2. Group logically
+Three pages of four fields beat one page of twelve. Gate each page with `Add-UICanvasWizardNav -Require`.
 
 ---
 
-## Dashboard Best Practices
+## Workflows
 
-### 1. Optimize Refresh Intervals
-Don't set refresh intervals shorter than necessary. Querying system metrics every 1 second can consume significant resources. A 5-10 second interval is usually sufficient for most KPIs.
+### 1. Small, atomic steps
+Break a run into several `Add-UICanvasWorkflowStep`s rather than one giant one: progress is clearer and a
+resumed run picks up closer to where it stopped.
 
-### 2. Use Categories
-Group your cards using the `-Category` parameter to enable the built-in filtering feature, especially in dense dashboards.
-
-### 3. Asynchronous Refresh
-Ensure your refresh scripts are efficient. While they run in background runspaces, very slow scripts can lead to delayed UI updates.
-
----
-
-## Workflow Best Practices
-
-### 1. Small, Atomic Tasks
-Break your workflow into several small tasks rather than one giant task. This provides better progress feedback and allows for more granular resumption after reboots.
-
-### 2. Leverage Auto-Progress
-Use `$PoshUIWorkflow.WriteOutput()` liberally. It not only updates the console and log but also automatically increments the task's progress bar.
-
-### 3. Robust Error Handling
-Set `-OnError 'Stop'` for critical tasks that must succeed before the next one starts. Use `'Continue'` only for optional maintenance steps.
+### 2. Use the engine executor for long runs
+`Add-UICanvasWorkflow -Engine` runs steps on their own runspace with per-step `-Retry`, `-TimeoutSeconds` and
+`-SkipWhen`, and reboot-resume with `-StateFile`.
 
 ---
 
-## Security Best Practices
+## Security
 
-### 1. SecureStrings for Passwords
-Always use `Add-UIPassword` for sensitive input. It returns a `SecureString` which is encrypted in memory.
+### 1. Passwords stay secret
+Use `Add-UICanvasPassword` for sensitive input. The value travels DPAPI-protected and arrives as a `SecureString`.
 
-### 2. Restricted Temp Files
-PoshUI handles temp file security automatically, but you should ensure your scripts are running from directories with appropriate NTFS permissions.
+### 2. Don't build code from input
+Actions and XAML islands run with the script's full rights. Never build an action or island markup from text a
+user or a file supplied. Use strict trust (`POSHUI_TRUST=strict`, or `"Trust": "Strict"` in an app's `.app.json`)
+for an app that renders markup it does not author.
 
-### 3. Least Privilege
-Run your PoshUI scripts with the minimum permissions required for the tasks being performed.
+### 3. Ship the signed engine
+Package apps with `New-PoshUIApp` from the signed release, so every app exe carries the same signature.
+
+### 4. Least privilege
+Run your apps with the minimum rights the work needs; set `RequireAdmin` only when it truly does.
 
 Next: [Building from Source](../development/building-from-source.md)

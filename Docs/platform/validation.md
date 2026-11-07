@@ -1,61 +1,56 @@
 # Validation
 
-PoshUI includes a built-in validation engine that ensures user input meets your requirements before the automation logic proceeds. This reduces errors and improves the reliability of your scripts.
+Canvas validates input where you decide it should: on the page that collects it, before the user moves on.
 
-## Types of Validation
+## Required fields and custom checks
 
-### 1. Mandatory Fields
-The most basic form of validation. Marking a control as `-Mandatory` ensures the user provides a value.
+`Add-UICanvasWizardNav` renders Back and Next (or Finish) and **gates** Next: it checks that every `-Require`d
+control is non-empty, runs an optional `-Validate` scriptblock, and advances only when both pass. Otherwise it
+shows the message inline under the page.
 
 ```powershell
-Add-UITextBox -Step 'User' -Name 'Email' -Label 'Email Address' -Mandatory
+Add-UICanvasPage -Title 'Account' -Layout VStack
+Add-UICanvasTextBox -Name ComputerName -Placeholder 'Computer name'
+Add-UICanvasPassword -Name AdminPass -Placeholder 'Administrator password'
+Add-UICanvasWizardNav -Next 'Drivers' -Require 'ComputerName', 'AdminPass' -Validate {
+    # Output a non-empty string to block, with that message.
+    if ((Get-UICanvasValue -Name ComputerName) -notmatch '^[A-Z]{3}-[0-9]{3}$') { 'Format must be AAA-000 (e.g. SRV-101).' }
+}
 ```
 
-- **Effect**: The "Next" or "Finish" button remains disabled until all mandatory fields on the current step are filled.
+`-NoBack` locks navigation once Next succeeds, so a committed page cannot be returned to.
 
-### 2. Regex Pattern Validation
-Available for `TextBox`, `MultiLine`, and `Password` controls. You can specify a regular expression that the input must match.
+## Ranges and choices
+
+- `Add-UICanvasNumber -Minimum -Maximum` keeps a number inside its bounds.
+- `Add-UICanvasDropdown` and `Add-UICanvasListBox` restrict the user to their `-Choices` (or the options an
+  `-OptionsScript` computes from other fields).
+
+## Live feedback
+
+Validate as the user types with `-OnChange`: read the value, then show a message or change a colour.
 
 ```powershell
-Add-UITextBox -Step 'Config' -Name 'ServerName' -Label 'Server Name' `
-              -ValidationPattern '^[A-Z]{3}-[0-9]{3}$' `
-              -ValidationMessage 'Format must be AAA-000 (e.g. SRV-101)'
+Add-UICanvasTextBox -Name Email -OnChange {
+    $ok = (Get-UICanvasValue -Name Email) -match '^[^@\s]+@[^@\s]+$'
+    Set-UICanvasProperty -Name emailHint -Property Visible -Value (-not $ok)
+}
+Add-UICanvasLabel 'Enter an address like user@example.com' -Name emailHint -Foreground '#F87171' -Visible $false
 ```
 
-- **ValidationMessage**: This custom text is displayed in a tooltip or error label when the input doesn't match the pattern.
+## Check again where it matters
 
-### 3. Range Validation
-Specific to `Numeric` and `Date` controls.
-
-```powershell
-# Numeric Range
-Add-UINumeric -Step 'Config' -Name 'InstanceCount' -Minimum 1 -Maximum 10
-
-# Date Range
-Add-UIDate -Step 'Schedule' -Name 'StartDate' -Minimum (Get-Date)
-```
-
-- **Effect**: The UI prevents the user from selecting values outside these bounds.
-
-### 4. Choice Validation
-For `Dropdown` and `ListBox` controls, the user is restricted to the options provided in the `-Choices` or `-ScriptBlock` parameters.
-
-## Live Feedback
-
-PoshUI provides real-time feedback as the user types:
-- **Visual Cues**: Invalid fields are highlighted with a red border.
-- **Error Messages**: Hovering over an invalid field shows the `ValidationMessage`.
-- **Button State**: Navigation buttons automatically enable/disable based on the validity of the current step.
-
-## Server-Side Validation
-
-While UI validation catches immediate errors, you should always perform additional logic checks within your `ScriptBody` or task scripts.
+UI validation catches typing mistakes. Check what your automation depends on in the action that uses it, and
+report a failure with a toast (since 2.0 an action's first error is toasted for you as well):
 
 ```powershell
-Show-PoshUIWizard -ScriptBody {
-    if (-not (Test-Connection $ServerName -Count 1 -Quiet)) {
-        throw "Server $ServerName is not reachable. Please check the name and try again."
+Add-UICanvasButton 'Deploy' -Async -Action {
+    $server = Get-UICanvasValue -Name ServerName
+    if (-not (Test-Connection $server -Count 1 -Quiet)) {
+        Show-UICanvasToast -Message "Server $server is not reachable." -Severity error
+        return
     }
+    # ...
 }
 ```
 

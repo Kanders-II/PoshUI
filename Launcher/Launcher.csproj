@@ -21,13 +21,13 @@
     <!-- Assembly Metadata -->
     <AssemblyTitle>PoshUI</AssemblyTitle>
     <Product>PoshUI</Product>
-    <Description>WPF application for creating interactive UI frontends for PowerShell scripts with modern Windows 11 UI (Legacy .NET 4.8 version)</Description>
+    <Description>The PoshUI engine: renders PoshUI.Canvas definitions as a Windows 11-style WPF app and runs their PowerShell actions</Description>
     <Company>Kanders-II</Company>
     <Authors>Kanders-II</Authors>
     <Copyright>Copyright 2025 Kanders-II. All rights reserved.</Copyright>
-    <Version>1.5.3.0</Version>
-    <AssemblyVersion>1.5.3.0</AssemblyVersion>
-    <FileVersion>1.5.3.0</FileVersion>
+    <Version>2.0.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <NeutralLanguage>en-US</NeutralLanguage>
 
     <!-- Package/Repository Information -->

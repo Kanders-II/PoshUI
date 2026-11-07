@@ -27,6 +27,7 @@ namespace Launcher.AppMode
     internal static class AppLauncher
     {
         private const int ExitBadConfig = 2;
+        private const int ExitUntrustedEngine = 4;
 
         /// <summary>Set POSHUI_APP_NONINTERACTIVE=1 (tests, unattended runs) to log instead of showing
         /// message boxes.</summary>
@@ -82,6 +83,7 @@ namespace Launcher.AppMode
             LoggingService.Initialize(debug);
             AuditLogger.Initialize();
             LoggingService.Info("App mode: " + config.DisplayName + " (" + config.SourcePath + ")", component: "AppLauncher");
+            TrustPolicy.Configure(config.Trust, config.BaseDirectory);
             if (config.IconPath != null && !File.Exists(config.IconPath))
                 LoggingService.Warn("App icon not found: " + config.IconPath, component: "AppLauncher");
 
@@ -111,6 +113,12 @@ namespace Launcher.AppMode
                 return true;
             }
 
+            if (!TrustPolicy.VerifyEngine())
+            {
+                Tell("This PoshUI engine is not signed (or its signature is invalid) and POSHUI_SIGNATURE_MODE=Enforce is set, so it will not start.", config.DisplayName, MessageBoxImage.Error);
+                app.Shutdown(ExitUntrustedEngine);
+                return true;
+            }
             Run(app, config, exePath, scriptArgs);
             return true;
         }

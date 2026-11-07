@@ -10,11 +10,9 @@ PoshUI provides two approaches for custom theming:
 The simplest way to customize PoshUI's appearance is with `Set-UITheme`. Define independent color palettes for light and dark modes:
 
 ```powershell
-# Import your module
-Import-Module PoshUI.Dashboard
+Import-Module PoshUI.Canvas
 
-# Initialize
-New-PoshUIDashboard -Title 'My Dashboard'
+New-PoshUICanvas -Title 'My Dashboard' -Navigation Sidebar
 
 # Define custom themes for both modes
 Set-UITheme -Light @{
@@ -37,10 +35,10 @@ Set-UITheme -Light @{
     CardBackground    = '#16213E'
 }
 
-# Add steps, cards, etc.
-Add-UIStep -Name 'Overview' -Title 'Dashboard'
+# Add pages, cards, etc.
+Add-UICanvasPage -Title 'Overview' -Layout VStack
 # ...
-Show-PoshUIDashboard
+Show-PoshUICanvas
 ```
 
 ### How It Works
@@ -178,31 +176,17 @@ For the complete list of all resource keys, see the template file at `PoshUI\Tem
 
 ## Combining with Theme Mode
 
-`Set-UITheme` works alongside `Set-UIBranding -Theme`. The base theme (Light/Dark/Auto) is set via branding, and color overrides are layered on top:
+The base mode (Light/Dark/Auto) comes from `New-PoshUICanvas -Theme` or `Set-UITheme -Mode`; colour overrides are
+layered on top:
 
 ```powershell
-# Set base theme
-Set-UIBranding -Theme "Dark"
-
-# Layer custom colors on top
-Set-UITheme -Dark @{ AccentColor = '#00BFA5'; SidebarBackground = '#0A1A18' }
+New-PoshUICanvas -Title 'Ops' -Theme Dark                                # base mode at start
+Set-UITheme -Mode Dark                                                   # or later in the definition
+Set-UITheme -Dark @{ AccentColor = '#00BFA5'; SidebarBackground = '#0A1A18' }   # colours on top
 ```
 
-Built-in theme modes:
-
-```powershell
-Set-UIBranding -Theme "Dark"   # Built-in dark theme
-Set-UIBranding -Theme "Light"  # Built-in light theme
-Set-UIBranding -Theme "Auto"   # Follow Windows system setting
-```
-
-## Disabling Animations
-
-PoshUI includes smooth transition animations for step navigation, sidebar collapse, and dialog open/close. You can disable these for accessibility or performance:
-
-```powershell
-Set-UIBranding -Theme "Dark" -DisableAnimations
-```
+At run time the title-bar toggle and `Set-UICanvasTheme Light|Dark|Toggle` switch the mode in place; the custom
+palettes follow.
 
 ## Error Handling
 

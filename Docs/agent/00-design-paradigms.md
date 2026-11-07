@@ -30,29 +30,30 @@ Three consequences an author must internalise:
 | Lane | Runs | Use for | Never use for |
 |---|---|---|---|
 | **Gate** (the UI runspace) | `-Action`, `-OnChange`, `-Refresh`, `-OptionsScript` | Reading and writing controls, quick logic, navigation, dialogs | Anything slow: it is serialized, so one slow action freezes every click and every live card |
-| **Async** (a fresh runspace per call) | `Start-UICanvasAsync { }`, `Add-UICanvasScriptCard` | API calls, scans, anything over ~100 ms | Relying on variables or `$global:` from the gate: it starts empty |
+| **Async** (a fresh runspace per job) | `-Async` on a button/shortcut/panel/watcher, `Start-UICanvasAsync { }`, `Add-UICanvasScriptCard` | API calls, scans, anything over ~100 ms | Relying on variables or `$global:` from the gate: it starts empty; a job's output is not read |
 | **Engine executor** | `Add-UICanvasWorkflow -Engine` steps | Multi-step operations with progress, retry, timeouts, reboot-resume | Short interactive logic |
 
 ---
 
-## 2. Choosing the module
+## 2. One module, many shapes
 
-| If the app is… | Use | Why |
+Since 2.0 PoshUI is one module, `PoshUI.Canvas`; the Wizard, Dashboard and Workflow modules left with 2.0 (1.5.3
+is the release for a script that still uses them). Each of their shapes is a Canvas pattern:
+
+| If the app is… | Build it with | Where |
 |---|---|---|
-| **Anything custom** — a tool, a console, a dashboard with interaction, a branded front end | **Canvas** | Free-form layout, reactive state, runtime cmdlets, three execution lanes |
-| A linear "fill in the form, then run" setup | Canvas (wizard pattern, §3.6) **or** the Wizard module | Canvas if it needs anything beyond steps; Wizard if the steps are all it needs |
-| A shelf of existing `.ps1` tools with parameter dialogs | Dashboard (`Add-UIScriptCard -ScriptPath`) | It AST-parses each script's `param()` block and builds the dialog for you |
-| An unattended multi-task run with approval gates | Canvas `-Engine` workflow **or** the Workflow module | Canvas if it lives inside a larger app |
+| **Anything custom** — a tool, a console, a dashboard with interaction, a branded front end | Free-form or layout pages, reactive state, the runtime cmdlets, three execution lanes | §3 |
+| A linear "fill in the form, then run" setup | The wizard pattern: one page per step, `Add-UICanvasWizardNav` gating Next | §3.6 |
+| A shelf of existing `.ps1` tools with parameter forms | Script-first pages, as Launchpad builds them (below) | [Structuring an App](17-structuring-an-app.md) |
+| An unattended multi-task run with approval gates | `Add-UICanvasWorkflow -Engine` | [Wizards & Workflows](06-flows-wizard-workflow.md) |
 
-**Never mix the APIs in one script.** Canvas (`Add-UICanvas*`) and the original modules (`Add-UIStep`,
-`Add-UITextBox`, `Add-UIMetricCard`, …) are separate cmdlet sets that build different definitions.
-
-### The one paradigm Canvas does not have: script-first
-The original modules can generate a UI **from a script**: they AST-parse the `param()` block and map
-`[ValidateSet]` to a dropdown, `[switch]` to a toggle, `[SecureString]` to a password box, `= default` to a
-prefilled value, `[Parameter(Mandatory)]` to a required field. The script is the source of truth; the UI is
-derived. Canvas is the reverse — the UI is authored, and scripts are attached to it. If the ask is "put a GUI
-on these existing scripts without rewriting them", that is the Dashboard ScriptCard, not Canvas.
+### Script-first
+Canvas is UI-first: the UI is authored and scripts are attached to it. When the ask is "put a GUI on these
+existing scripts without rewriting them", derive the page from the script instead: read its comment help and its
+`param()` block with the PowerShell parser, map `[ValidateSet]` to a dropdown, `[switch]` to a toggle,
+`[SecureString]` to a password box, `= default` to a prefilled value and `[Parameter(Mandatory)]` to a required
+field, and run the script with the values on the async lane. Launchpad does exactly that for every script in its
+`Content\` folder; copy its builder rather than writing one.
 
 ---
 
@@ -130,9 +131,9 @@ page is valid; `Lock-UICanvasNavigation` stops back-tracking once something irre
 
 ### 3.7 Live and asynchronous
 - **Polling:** `-Refresh <seconds>` on a label/metric/chart value scriptblock. Keep it to milliseconds of work.
-- **Background work:** `Start-UICanvasAsync { }` — its own runspace; runtime cmdlets inside it marshal
-  results back to the UI. Wrap it in `try/catch` and report failures with a toast: an unhandled error only
-  reaches the engine log.
+- **Background work:** `-Async` on the control, or `Start-UICanvasAsync { }` — its own runspace; runtime cmdlets
+  inside it marshal results back to the UI. One job per name (a control's job is named after it); the first
+  error is toasted and every error is logged under the job's name; `Stop-UICanvasAsync` is cooperative.
 - **Streaming tools:** `Add-UICanvasScriptCard` runs a script off the gate and streams its output live.
 - **Engine-driven motion** such as `Add-UICanvasLabel -Clock` ticks without touching the runspace at all.
 

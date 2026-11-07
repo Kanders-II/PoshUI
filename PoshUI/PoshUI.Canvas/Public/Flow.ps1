@@ -14,7 +14,7 @@ function Add-UICanvasFolderPicker {
     param([string]$Name, [string]$Value = '', [string]$Placeholder = 'Select a folder...',
         [string]$Description = 'Select a folder', [string]$ButtonLabel = 'Browse...', [hashtable]$Properties)
     $pkName = $Name   # avoid $Name shadowing inside -Children
-    $escName = $pkName -replace "'", "''"; $escDesc = $Description -replace "'", "''"
+    $escName = _Esc $pkName; $escDesc = _Esc $Description
     $browse = [scriptblock]::Create("`$p = Select-UICanvasFolder -Description '$escDesc'; if (`$p) { Set-UICanvasValue -Name '$escName' -Value `$p }")
     $pp = @{}; if ($Properties) { foreach ($k in $Properties.Keys) { $pp[$k] = $Properties[$k] } }
     Add-UICanvasPanel -Layout Grid -ColumnWidths '*,Auto' -Properties $pp -Children {
@@ -35,7 +35,7 @@ function Add-UICanvasFilePicker {
         [string]$Title = 'Select a file', [string]$Filter = 'All files (*.*)|*.*',
         [string]$ButtonLabel = 'Browse...', [hashtable]$Properties)
     $pkName = $Name
-    $escName = $pkName -replace "'", "''"; $escTitle = $Title -replace "'", "''"; $escFilter = $Filter -replace "'", "''"
+    $escName = _Esc $pkName; $escTitle = _Esc $Title; $escFilter = _Esc $Filter
     $browse = [scriptblock]::Create("`$p = Select-UICanvasFile -Title '$escTitle' -Filter '$escFilter'; if (`$p) { Set-UICanvasValue -Name '$escName' -Value `$p }")
     $pp = @{}; if ($Properties) { foreach ($k in $Properties.Keys) { $pp[$k] = $Properties[$k] } }
     Add-UICanvasPanel -Layout Grid -ColumnWidths '*,Auto' -Properties $pp -Children {
@@ -71,6 +71,7 @@ function Add-UICanvasWizardNav {
         [string]$Name = 'wiz'
     )
     $wzName = $Name   # avoid $Name shadowing inside -Children (container cmdlets have their own -Name)
+    _AssertName $wzName 'Add-UICanvasWizardNav'
     $bk = $Back; $bkLabel = $BackLabel
     $nextLbl = if ($Next) { $NextLabel } else { 'Finish' }
 
@@ -80,7 +81,7 @@ function Add-UICanvasWizardNav {
     $L.Add("Set-UICanvasProperty -Name '${wzName}_error' -Property Visible -Value `$false")
     $L.Add("`$__errs = @()")
     foreach ($r in $Require) {
-        $L.Add("if ([string]::IsNullOrWhiteSpace([string](Get-UICanvasValue -Name '$r'))) { `$__errs += '$r' }")
+        $L.Add("if ([string]::IsNullOrWhiteSpace([string](Get-UICanvasValue -Name '$(_Esc $r)'))) { `$__errs += '$(_Esc $r)' }")
     }
     $L.Add("if (`$__errs.Count) { Set-UICanvasProperty -Name '${wzName}_error' -Property Text -Value ('Please complete: ' + (`$__errs -join ', ')); Set-UICanvasProperty -Name '${wzName}_error' -Property Visible -Value `$true; return }")
     if ($Validate) {
@@ -88,7 +89,7 @@ function Add-UICanvasWizardNav {
         $L.Add("if (`$__msg) { Set-UICanvasProperty -Name '${wzName}_error' -Property Text -Value ([string](`$__msg | Select-Object -Last 1)); Set-UICanvasProperty -Name '${wzName}_error' -Property Visible -Value `$true; return }")
     }
     if ($NoBack) { $L.Add("Lock-UICanvasNavigation") }   # commit: no returning to this page once advanced
-    if ($Next) { $L.Add("Show-UICanvasPage '$Next'") } else { $L.Add("Submit-UICanvas") }
+    if ($Next) { $L.Add("Show-UICanvasPage '$(_Esc $Next)'") } else { $L.Add("Submit-UICanvas") }
     $nextAction = [scriptblock]::Create(($L -join "`n"))
 
     Add-UICanvasPanel -Layout Grid -ColumnWidths 'Auto,*,Auto' -Children {
@@ -121,13 +122,14 @@ function Add-UICanvasWizardSteps {
 function Add-UICanvasScriptCard {
     <#
     .SYNOPSIS
-    A dashboard card that runs a script in the background (its own runspace via Start-UICanvasAsync): a title, a
+    A dashboard card that runs a script in the background (the Run button is -Async: a job of its own): a title, a
     live status, a Run button, and an output console. The script's output + errors stream into the console as it
     runs, so a long-running task never freezes the rest of the dashboard (live cards keep refreshing).
     .DESCRIPTION
-    The Run button's action launches the script through Start-UICanvasAsync, which spins a fresh runspace with the
-    bridge cmdlets available — so inside the script you can also call Set-UICanvasValue / Set-UICanvasProperty to
-    update other controls. Status flips Idle -> Running -> Done/Failed automatically.
+    The Run button carries -Async, so its action runs as a background job named after the button (one at a time:
+    a click while it runs is refused with a toast) in a fresh runspace with the bridge cmdlets available - so
+    inside the script you can also call Set-UICanvasValue / Set-UICanvasProperty to update other controls. Status
+    flips Idle -> Running -> Done/Failed automatically. The script travels as text (see Start-UICanvasAsync).
     .EXAMPLE
     Add-UICanvasScriptCard 'Disk cleanup' -Detail 'Clear %TEMP%' -Script {
         Get-ChildItem $env:TEMP -File | Remove-Item -Force -EA SilentlyContinue
@@ -146,6 +148,7 @@ function Add-UICanvasScriptCard {
         [hashtable]$Properties
     )
     if (-not $Name) { $Name = 'sc_' + ($Title -replace '[^A-Za-z0-9]', '') }
+    _AssertName $Name 'Add-UICanvasScriptCard'
     $scName = $Name                       # avoid $Name shadowing inside -Children (containers own -Name)
     $outName = "${scName}_out"; $statName = "${scName}_status"; $ttl = $Title; $dtl = $Detail
     $runLbl = $RunLabel; $runIco = $RunIcon; $outH = $OutputHeight
@@ -167,8 +170,8 @@ $($Script.ToString())
   Set-UICanvasProperty -Name '$statName' -Property Foreground -Value '#F87171'
 }
 "@
-    # The button action (runs on the gate for an instant) just launches the off-gate async runner and returns.
-    $runAction = [scriptblock]::Create("Start-UICanvasAsync { $body }")
+    # The button is -Async: its action IS the job (2.0), no wrapper needed.
+    $runAction = [scriptblock]::Create($body)
 
     $pp = @{}; if ($Properties) { foreach ($k in $Properties.Keys) { $pp[$k] = $Properties[$k] } }
     Add-UICanvasCard -Layout VStack -Spacing 6 -Padding 14 -Properties $pp -Children {
@@ -177,7 +180,7 @@ $($Script.ToString())
             Add-UICanvasLabel 'Idle' -Name $statName -FontSize 12 -Foreground '#94A3B8' -Properties @{ Column = 1; VAlign = 'Center' }
         }
         if ($dtl) { Add-UICanvasLabel $dtl -FontSize 12 -Foreground '#94A3B8' }
-        Add-UICanvasButton $runLbl -Name "${scName}_run" -Icon $runIco -Style Accent -Action $runAction -Properties @{ HAlign = 'Left' }
+        Add-UICanvasButton $runLbl -Name "${scName}_run" -Icon $runIco -Style Accent -Action $runAction -Async -Properties @{ HAlign = 'Left' }
         Add-UICanvasConsole -Name $outName -Height $outH -Value '[ready]'
     }
 }
@@ -251,6 +254,7 @@ function Add-UICanvasWorkflow {
     # cmdlets (Add-UICanvasCard/-Panel) have their OWN -Name parameter which shadows a local $Name, so
     # "${wfName}_status" would resolve to "_status" and the generated action couldn't find the control.
     $wfName = $Name
+    _AssertName $wfName 'Add-UICanvasWorkflow'
     $n = $steps.Count
 
     # Resume: how many steps already completed (from a prior run before a reboot).
@@ -319,7 +323,7 @@ function Add-UICanvasWorkflow {
     # the same named controls. No composed action; step bodies (Set-<name>Progress/WLog) run unchanged because the
     # executor's runspace is seeded with the bridge cmdlets. ──
     if ($Engine) {
-        # Keys MUST match the UIWorkflowStepJson DataMember names (DataContractJsonSerializer is case-sensitive).
+        # Keys match the UIWorkflowStepJson member names (read case-insensitively since 2.0).
         $stepObjs = foreach ($s in $steps) {
             [ordered]@{
                 Name = [string]$s.Name; Detail = [string]$s.Detail; Script = [string]$s.Script
@@ -327,9 +331,7 @@ function Add-UICanvasWorkflow {
                 TimeoutSeconds = [int]($s.TimeoutSeconds); SkipWhen = [string]$s.SkipWhen
             }
         }
-        # Force a JSON ARRAY (PS 5.1 ConvertTo-Json unwraps a single-element array to a bare object).
-        $stepsJson = '[' + (($stepObjs | ForEach-Object { $_ | ConvertTo-Json -Depth 6 -Compress }) -join ',') + ']'
-        $hp = @{ StepsJson = $stepsJson; Title = $Name }
+        $hp = @{ Steps = @($stepObjs); Title = $Name }   # as objects (2.0); @() keeps one step a list
         if ($StateFile) { $hp.StateFile = $StateFile }
         if ($AutoStart) { $hp.AutoStart = $true }
         if ($LockNavigation -or $LockOnStart) { $hp.LockNavigation = $true }
@@ -343,8 +345,8 @@ function Add-UICanvasWorkflow {
     }
 
     # Compose the runner action (one scriptblock the bridge executes on the Start click).
-    $escState = if ($StateFile) { $StateFile -replace "'", "''" } else { '' }
-    $escName = $Name -replace "'", "''"
+    $escState = if ($StateFile) { _Esc $StateFile } else { '' }
+    $escName = _Esc $Name
     $L = [System.Collections.Generic.List[string]]::new()
     $L.Add("Set-UICanvasValue -Name '${wfName}_status' -Value 'In Progress'")
     $L.Add("Set-UICanvasProperty -Name '${wfName}_status' -Property Foreground -Value '#93C5FD'")

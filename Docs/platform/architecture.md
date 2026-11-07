@@ -1,44 +1,54 @@
 # Platform Architecture
 
-PoshUI uses a hybrid architecture that combines the flexibility of PowerShell with the rendering power of the Windows Presentation Foundation (WPF).
+PoshUI combines the flexibility of PowerShell with the rendering power of the Windows Presentation Foundation
+(WPF). Since 2.0 it is one PowerShell module and one engine.
 
-## The Hybrid Approach
+## Two layers
 
-The framework is split into two distinct layers:
+1.  **PowerShell layer (the definition)**: the `PoshUI.Canvas` module. Its `Add-UICanvas*` cmdlets build a
+    definition of pages and controls; the scriptblocks you hand to `-Action`, `-OnChange` and `-Refresh` travel
+    with it as text.
+2.  **Engine (the renderer)**: `PoshUI.exe`, a WPF executable on .NET Framework 4.8. It renders the definition as
+    a Windows 11-style app, runs the actions in its own PowerShell runspace, and returns the values the user
+    entered.
 
-1.  **PowerShell Layer (The Definition)**: A set of native PowerShell modules (`PoshUI.Wizard`, `PoshUI.Dashboard`, `PoshUI.Workflow`) that provide cmdlets for building UI definitions. These modules manage the state and logic of your application.
-2.  **C# Layer (The Engine)**: A standalone WPF executable (`PoshUI.exe`) built on .NET Framework 4.8. This engine is responsible for rendering the Windows 11-style UI, handling animations, and providing the execution console.
+## How a definition reaches the engine
 
-## Communication Bridge
+- **A script you run** (`Show-PoshUICanvas`): the module serializes the definition to JSON and writes it to
+  `%TEMP%\PoshUI` as a file with a random name that only the current user can read. It starts `PoshUI.exe` with
+  that path. The engine reads it with its own bounded parser: nested values survive, unknown keys are ignored,
+  and bad input fails with an error that names its position.
+- **An app** (`New-PoshUIApp`): the script runs *inside* `PoshUI.exe`. `Show-PoshUICanvas` hands the definition
+  over in-process as the objects it already is, and the values come straight back. Nothing is written to `%TEMP%`.
 
-PoshUI uses a "mixed communication" model to pass data between PowerShell and the WPF engine.
+## Where code runs
 
-### Dashboard & Workflow (JSON-Based)
-The Dashboard and Workflow modules use **JSON serialization**.
-- PowerShell converts the `UIDefinition` object into a structured JSON file.
-- The C# engine loads this JSON using `JsonDefinitionLoader.cs`.
-- This method is faster and supports complex nested objects like chart data and workflow tasks.
+| Lane | Runs | Notes |
+|---|---|---|
+| **Gate** | `-Action`, `-OnChange`, `-Refresh`, state watchers | One shared runspace, one pipeline at a time. Variables persist between actions. Keep it quick. |
+| **Async** | `-Async` actions, `Start-UICanvasAsync` | A fresh runspace per job. The block travels as text; results come back through `Set-UICanvasState` / `Set-UICanvasValue` / `Set-UICanvasProperty`. |
+| **Engine executor** | `Add-UICanvasWorkflow -Engine` steps | Steps on their own runspace with progress, retry, timeouts, skip conditions and reboot-resume. |
 
-### Wizard (AST-Based)
-The Wizard module uses **Abstract Syntax Tree (AST) parsing** for maximum backward compatibility.
-- PowerShell generates a temporary `.ps1` file containing a `param()` block with custom attributes (e.g., `[WizardTextBox()]`).
-- The C# engine parses this script using `ReflectionService.cs`.
-- This allows existing parameter-based scripts to be converted to PoshUI wizards with minimal changes.
+## Execution flow
 
-## Execution Flow
+1.  **Import** `PoshUI.Canvas`.
+2.  **Define** pages and controls with `New-PoshUICanvas`, `Add-UICanvasPage` and the `Add-UICanvas*` cmdlets.
+3.  **Show**: `Show-PoshUICanvas` hands the definition to the engine (a user-only file, or in-process in app mode).
+4.  **Render**: the engine builds each page with its control factory and starts the page's refresh hooks.
+5.  **Interact**: clicks and changes run their actions on the gate or the async lane; the runtime cmdlets
+    (`Get-`/`Set-UICanvasValue`, `Show-UICanvasPage`, `Show-UICanvasToast`, ...) reach back into the window.
+6.  **Return**: `Submit-UICanvas` closes the window and the values come back from `Show-PoshUICanvas`. Password
+    fields arrive as `SecureString`.
 
-1.  **Import**: You import one of the PoshUI modules.
-2.  **Define**: You use cmdlets like `Add-UIStep` and `Add-UITextBox` to build your UI.
-3.  **Serialize**: When you call `Show-PoshUI*`, the module serializes the definition to a secure temporary file.
-4.  **Launch**: The module launches `PoshUI.exe`, passing the path to the temporary file.
-5.  **Render**: The WPF engine parses the file and renders the professional interface.
-6.  **Execute**: User interactions (like clicking "Finish") trigger PowerShell execution or return data.
-7.  **Return**: The engine writes results to a `.result.json` file, which the module parses and returns to your script.
+## Security & isolation
 
-## Security & Isolation
-
-- **Secure Temp Files**: All communication files are created with cryptographically random names and restrictive ACLs (accessible only by the current user).
-- **Process Isolation**: The UI runs in a separate process from your main PowerShell session, ensuring that long-running tasks don't block your terminal.
-- **Memory Safety**: Sensitive data like passwords (handled as `SecureString`) are cleared from memory immediately after use.
+- **User-only files**: the definition, the result file, the test probe and a workflow's resume state are created
+  with an ACL naming the current user alone, under random names.
+- **Process isolation**: a script you run shows its window in a separate `PoshUI.exe` process; an app *is* that
+  process.
+- **Secrets**: password values travel DPAPI-protected (current user) and arrive as `SecureString`. Logs record
+  control names, never values.
+- **Trust**: the module checks the engine's signature at import; strict trust (opt-in) refuses island markup that
+  can reach code. See [Security](./security.md).
 
 Next: [Module Structure](./module-structure.md)

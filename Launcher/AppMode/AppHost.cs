@@ -81,12 +81,45 @@ namespace Launcher.AppMode
             var closed = new ManualResetEventSlim(false);
             app.Dispatcher.Invoke((Action)(() =>
             {
-                var window = app.ShowMainWindow(definitionPath, true, _config.IconPath);
+                var window = app.ShowMainWindow(definitionPath, _config.IconPath);
                 if (window == null) { closed.Set(); return; }
                 WindowShown = true;
                 window.Closed += (s, e) => closed.Set();
             }));
             closed.Wait();
+        }
+
+        /// <summary>
+        /// Shows a definition the script built in this process (2.0) and blocks until its window closes. Nothing is
+        /// written to disk: the definition arrives as the module's own objects (hashtables, lists, PSObjects) and is
+        /// read on the UI thread; the submitted values come back as the JSON text the result file would have held
+        /// (password fields DPAPI-protected, as there), or null when the window closed without a submit.
+        /// <paramref name="sourcePath"/> is the calling script, for relative branding paths, or null.
+        /// </summary>
+        public string ShowDefinition(object definition, string sourcePath)
+        {
+            if (definition == null) throw new ArgumentNullException(nameof(definition));
+            var app = Application.Current as App;
+            if (app == null) throw new InvalidOperationException("The PoshUI application is not running.");
+
+            string result = null;
+            Exception failure = null;
+            var closed = new ManualResetEventSlim(false);
+            app.Dispatcher.Invoke((Action)(() =>
+            {
+                try
+                {
+                    var def = DefinitionReader.FromObject(definition);
+                    var window = app.ShowMainWindow(def, sourcePath, json => result = json, _config.IconPath);
+                    if (window == null) { closed.Set(); return; }
+                    WindowShown = true;
+                    window.Closed += (s, e) => closed.Set();
+                }
+                catch (Exception ex) { failure = ex; closed.Set(); }
+            }));
+            closed.Wait();
+            if (failure != null) throw new InvalidOperationException("The canvas definition could not be shown: " + failure.Message, failure);
+            return result;
         }
     }
 

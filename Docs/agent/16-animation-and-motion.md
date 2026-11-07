@@ -461,8 +461,8 @@ $w.Close()
 ## 10. Accessibility and cost
 
 - The engine has a **`DisableAnimations`** flag in the definition that gates page transitions and dialog
-  animations. **It is exposed by `Set-UIBranding` in the Dashboard module and has no `PoshUI.Canvas`
-  equivalent**, and — more importantly — **it does not reach inside a XAML island**, because a storyboard
+  animations. **No `PoshUI.Canvas` cmdlet sets it** (the module that did left with 2.0), and — more
+  importantly — **it does not reach inside a XAML island**, because a storyboard
   there runs purely in WPF with no engine involvement. If reduced motion matters to your audience, gate the
   island yourself: build the markup with the animations omitted, or emit a static tree instead.
 - The engine **software-renders** so it works on VMs and remote sessions. `BlurEffect` and

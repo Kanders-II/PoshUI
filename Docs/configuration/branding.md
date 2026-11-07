@@ -1,67 +1,53 @@
 # Branding Configuration
 
-PoshUI provides extensive branding options to make your wizards, dashboards, and workflows feel like native components of your organization's toolset.
+Branding makes a Canvas app look like one of your organization's own tools. It is set where the app starts, on
+`New-PoshUICanvas`, and refined with `Set-UITheme`.
 
-## Core Branding Cmdlet
-
-The `Set-UIBranding` cmdlet is the primary tool for customizing the visual identity of your UI.
-
-```powershell
-Set-UIBranding -WindowTitle "Corporate Provisioning" `
-               -SidebarHeaderText "Global IT Ops" `
-               -SidebarHeaderIcon "C:\Branding\logo.png" `
-               -SidebarHeaderIconOrientation 'Top' `
-               -Theme "Auto"
-```
-
-## Customizable Elements
-
-### 1. Window Title
-The `-WindowTitle` parameter sets the text displayed in the Windows taskbar and the title bar of the application window.
-
-### 2. Window Title Icon
-The `-WindowTitleIcon` parameter sets the icon displayed in the title bar and taskbar. Accepts PNG, ICO, or Segoe MDL2 glyph codes.
+## Where branding lives
 
 ```powershell
-Set-UIBranding -WindowTitleIcon 'C:\Branding\app-icon.png'
+New-PoshUICanvas -Title 'Corporate Provisioning' `
+                 -WindowTitleText 'Corporate Provisioning' `
+                 -WindowTitleIcon 'C:\Branding\app-icon.png' `
+                 -SidebarHeaderText 'Global IT Ops' `
+                 -SidebarHeaderIcon 'C:\Branding\logo.png' `
+                 -Navigation Sidebar `
+                 -Theme Auto
 ```
 
-### 3. Sidebar Header
-The sidebar is the primary navigation element. You can customize:
-- **Header Text**: The large title at the top of the sidebar.
-- **Header Icon**: A Segoe MDL2 glyph **or PNG/ICO file path** shown next to the text. *(PNG support added in v1.3.0)*
-- **Icon Orientation**: Position the icon `'Left'`, `'Right'`, `'Top'`, or `'Bottom'` relative to the text.
+## Customizable elements
 
-```powershell
-# Glyph icon
-Set-UIBranding -SidebarHeaderIcon '&#xE710;'
+### 1. Window title
+`-Title` names the app; `-WindowTitleText` (alias `-WindowTitle`) overrides the text in the title bar and the
+taskbar when it should differ.
 
-# PNG image (v1.3.0+)
-Set-UIBranding -SidebarHeaderIcon 'C:\Branding\logo.png' `
-               -SidebarHeaderIconOrientation 'Top'
-```
+### 2. Window title icon
+`-WindowTitleIcon` sets the icon in the title bar and the taskbar. It accepts a PNG or ICO path, or a Segoe MDL2
+glyph code. A relative path resolves beside the calling script.
 
-### 4. Application Icon
-Set the window and taskbar icon using the `-Icon` parameter on the initialization cmdlets (`New-PoshUIWizard`, etc.). This supports `.png` and `.ico` files.
+### 3. Sidebar header
+With `-Navigation Sidebar` (or `Compact`) the app gets a navigation rail. Its header takes:
+- **Header text** (`-SidebarHeaderText`): the title at the top of the rail; defaults to `-Title`.
+- **Header icon** (`-SidebarHeaderIcon`): a Segoe MDL2 glyph (`'&#xE710;'`) or a PNG/ICO path.
 
-```powershell
-New-PoshUIWizard -Title "Setup" -Icon "C:\Branding\logo.png"
-```
+### 4. Chromeless window
+`-HideTitleBar` hides the native title bar so an `Add-UICanvasToolbar` is the top chrome. The window stays
+draggable and resizable; give the toolbar a close action (`Submit-UICanvas`).
+
+### 5. Window size
+`-Width`, `-Height`, `-MinWidth` and `-MinHeight` size the window.
+
+### 6. The app's own icon
+An app made with `New-PoshUIApp` takes its icon from the `Icon` in its `.app.json`; `-StampIcon` also writes it
+into the exe, so Explorer and shortcuts show it.
 
 ## Theming
 
-PoshUI supports a high-fidelity theming system:
-- **Auto**: Follows the user's Windows Light/Dark preference.
-- **Light**: A clean, high-contrast professional look.
-- **Dark**: A modern, low-light theme with vibrant accents.
-
-### Theme Toggle *(v1.3.0)*
-
-A **sun/moon toggle button** in the title bar allows users to switch between light and dark themes at runtime. Custom color palettes persist across toggles.
-
-### Dual-Mode Custom Themes *(v1.3.0)*
-
-Use `Set-UITheme` to define independent color palettes for light and dark modes:
+- `-Theme Auto` (the default) follows the user's Windows light/dark preference; `Light` and `Dark` force one.
+- `Set-UITheme -Preset Slate -Accent Sky` picks a palette and an accent in one call.
+- `Set-UITheme -Light @{...} -Dark @{...}` sets independent palettes for the two modes.
+- The **sun/moon toggle** in the title bar, and `Set-UICanvasTheme Light|Dark|Toggle` from an action, switch the
+  whole app in place; custom palettes persist across the switch.
 
 ```powershell
 Set-UITheme -Light @{
@@ -77,14 +63,17 @@ Set-UITheme -Light @{
 }
 ```
 
-You only need to specify the color slots you want to override. Unspecified slots use the built-in theme defaults. See [Custom Themes](../platform/custom-themes.md) for the full list of 22 overridable color slots.
+You only need to specify the colour slots you want to override; the rest keep the built-in defaults. See
+[Custom Themes](../platform/custom-themes.md) for every slot, and `-ColorMap` for colours you set directly on
+controls.
 
-## Best Practices for Branding
+## Best practices for branding
 
-1. **Keep it Concise**: Sidebar header text should be short (1-3 words) to avoid wrapping.
-2. **Use Clear Icons**: Choose icons that represent the function of the tool (e.g., a shield for security, a server for deployment).
-3. **Use PNG for Color**: When monochrome glyphs aren't enough, use full-color PNG icons with the `-IconPath` parameter.
-4. **Contrast Matters**: If you use custom colors in cards, ensure they remain readable in both light and dark modes.
-5. **Test Both Themes**: When using dual-mode custom themes, verify your branding looks correct in both light and dark modes.
+1. **Keep it concise**: sidebar header text should be short (1-3 words) to avoid wrapping.
+2. **Use clear icons**: choose icons that say what the tool does (a shield for security, a server for deployment).
+3. **Use PNG for colour**: when monochrome glyphs aren't enough, use full-colour PNG icons.
+4. **Contrast matters**: a colour you set on a control is written for one mode; give it a `-ColorMap` entry so it
+   stays readable after a theme switch.
+5. **Test both themes**: toggle the theme on every page before you ship.
 
 Next: [Icons Reference](./icons.md)

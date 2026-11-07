@@ -29,7 +29,7 @@ We love new ideas! If you have a suggestion for a new control, feature, or impro
 
 ### PowerShell Standards
 - **Naming**: Use standard `Verb-Noun` pairs for all public functions.
-- **Prefixes**: Use the `UI` prefix for nouns (e.g., `Add-UITextBox`).
+- **Prefixes**: Use the `UICanvas` prefix for control and runtime nouns (e.g., `Add-UICanvasTextBox`, `Set-UICanvasValue`).
 - **Splatting**: Use hashtable splatting in examples for readability.
 - **Compatibility**: Ensure all code is compatible with Windows PowerShell 5.1.
 - **ASCII Only**: Do not use Unicode emojis in `.ps1` files; use Segoe MDL2 glyphs or HTML entities instead.

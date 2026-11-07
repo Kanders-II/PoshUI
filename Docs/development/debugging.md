@@ -1,74 +1,72 @@
 # Debugging PoshUI
 
-Debugging a hybrid application like PoshUI requires looking at both the PowerShell modules and the C# execution engine. This guide provides strategies for identifying and resolving issues in both layers.
+PoshUI has two layers to look at: the module that builds the definition, and the engine that renders it and runs
+your actions.
 
-## Debugging PowerShell Modules
+## The definition
 
-### Verbose Output
-Most PoshUI cmdlets support the `-Verbose` switch. This is the first step in troubleshooting module-level logic, such as serialization or state management.
+### Validate without a window
 
-```powershell
-Show-PoshUIWizard -Verbose
-```
-
-### Script-Scoped State
-You can inspect the current state of the UI definition by looking at the script-scoped variables in the module:
-- **Wizard**: `$script:CurrentWizard`
-- **Workflow**: `$script:CurrentWorkflow`
-
-Since these are script-scoped, you may need to use `Get-Variable` with the module's scope if you are debugging from an external terminal.
-
----
-
-## Debugging the C# Engine (PoshUI.exe)
-
-### AppDebug Mode
-When calling `Show-PoshUIWizard` or `Show-PoshUIWorkflow`, you can use the `-AppDebug` switch. This tells the C# engine to enable internal debugging features, such as more detailed error dialogs and logging.
+`Show-PoshUICanvas -Validate` serializes the definition, checks it parses, writes it to a user-only file and
+returns a summary (pages, bytes, the file path, the parsed definition) without starting the engine.
 
 ```powershell
-Show-PoshUIWizard -AppDebug
+$r = Show-PoshUICanvas -Validate
+$r.Pages; $r.Bytes; $r.JsonPath
 ```
 
-### Visual Studio Debugging
-If you have the source code, you can debug the UI engine directly:
-1. Open `WizardFramework.sln` in Visual Studio.
-2. Set the `Launcher` project as the StartUp project.
-3. In the project properties, go to the **Debug** tab.
-4. Set **Application arguments** to point to a valid PoshUI temporary file (e.g., `C:\Users\...\AppData\Local\Temp\PoshUI\debug.json`).
-5. Press **F5** to start debugging.
+`POSHUI_CANVAS_NOLAUNCH=1` does the same for a script you cannot edit; the gate runs every example that way.
 
----
+### Inspect what you built
 
-## Analyzing Logs
+The definition lives in `$Global:_PoshUICanvas.Definition` until `Show-PoshUICanvas`. Each page is a step with a
+`Controls` list; each control is a hashtable with `Type`, `Name` and `Properties`.
 
-PoshUI's CMTrace-compatible logs are the most valuable resource for troubleshooting in production.
+The module warns while you author: a second control with a `-Name` already in use, and a `-Properties` value
+nested deeper than 16 levels.
 
-1.  Navigate to the `Logs` folder relative to your script.
-2.  Open the most recent `.log` file using **CMTrace.exe**.
-3.  Look for entries highlighted in **Red (Error)** or **Yellow (Warning)**.
+## The engine (PoshUI.exe)
 
-Common log indicators:
-- **Serialization Error**: Indicates a problem converting your PowerShell definition to JSON.
-- **AST Parsing Error**: Indicates a syntax issue in your `param()` block or custom attributes.
-- **WPF Binding Error**: Usually indicates a mismatch between a control's `Name` and its internal ViewModel property.
+### Logs and diagnostics
 
----
+- The engine log (`PoshUI\bin\logs\PoshUI.log` for a script you run) records every page, action, job and failure.
+  See [Logging](../platform/logging.md).
+- `Show-PoshUICanvas -AppDebug` adds verbose entries, including what each refresh hook costs.
+- `POSHUI_CANVAS_DIAG=1` toasts the `[diag]` entries (an unknown control name, an unsettable property) as they
+  happen.
 
-## Common Issues & Solutions
+### Visual Studio
 
-### UI Fails to Launch
-- **Check**: Is `PoshUI.exe` blocked by Windows? Right-click the file and select "Unblock".
-- **Check**: Is the `.NET Framework 4.8` installed?
-- **Solution**: Run your script with `-Verbose` to see exactly which path the module is using to launch the EXE.
+With the source, debug the engine directly:
+1. Open `WizardFramework.sln` and set `Launcher` as the startup project.
+2. Write a definition with `Show-PoshUICanvas -Validate` (or set `POSHUI_CANVAS_DEFINITION_OUT` to a fixed path).
+3. In the project's **Debug** properties, set the application arguments to that `.json` path.
+4. Press **F5**.
 
-### Dynamic Dropdown is Empty
-- **Check**: Does the `-ScriptBlock` return an array of strings?
-- **Check**: Did you include the `-DependsOn` parameter?
-- **Solution**: Test your script block independently in a standard PowerShell terminal to ensure it returns the expected data.
+### The local gate
 
-### Password Validation Fails
-- **Check**: Are you using `-ValidationPattern`?
-- **Check**: Does the regex work against the plaintext version of your test password?
-- **Solution**: Remember that password validation happens inside the C# engine for security.
+In a checkout with the local tests, `pwsh ./build.ps1` runs Build, Analyze, Test, Security, EngineTests,
+ValidateExamples, AppMode and AsyncSmoke. `-Task EngineTests` alone checks the definition reader and the control
+factory without opening a window.
+
+## Common issues
+
+### Nothing appears
+- **Check**: is `PoshUI.exe` blocked? Run `Get-ChildItem -Recurse | Unblock-File` on the extracted folder.
+- **Check**: run from Windows PowerShell 5.1 (`powershell.exe`) with `-STA`.
+- **Check**: the import warnings. The module says when the engine is older than it needs.
+
+### A control is missing
+- **Check** the log: a control that failed to build is logged with its type, name and reason, and a red chip
+  stands where it would have been.
+
+### An action did nothing
+- **Check** the log for the action's name: its errors are logged under it, and the first one is toasted.
+- **Background job**: a job sees none of the action runspace's variables. Read values inside it with
+  `Get-UICanvasValue` / `Get-UICanvasState`, or bake them in with `[scriptblock]::Create`.
+
+### A cascading dropdown is empty
+- **Check**: does the `-OptionsScript` return an array of strings, and does `-DependsOn` name the fields it reads?
+- **Solution**: run the scriptblock on its own in a terminal to see what it returns.
 
 Next: [Contributing](./contributing.md)

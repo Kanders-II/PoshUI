@@ -1,55 +1,54 @@
 # Module Structure
 
-PoshUI follows a standardized directory and file structure across all its modules. This organization ensures maintainability and allows the shared executable to interact with each module consistently.
+PoshUI ships one PowerShell module, `PoshUI.Canvas`, beside the engine it drives.
 
-## Directory Layout
-
-Each module (e.g., `PoshUI.Wizard`) is organized as follows:
+## Directory layout
 
 ```text
-PoshUI.<ModuleName>/
-├── PoshUI.<ModuleName>.psd1    # Module manifest
-├── PoshUI.<ModuleName>.psm1    # Module script loader
-├── Classes/                    # PowerShell class definitions
-│   └── UIDefinition.ps1        # Core UI object for the module
-├── Public/                     # Exported functions (Cmdlets)
-│   ├── Core/                   # New-*, Show-* functions
-│   ├── Steps/                  # Add-UIStep function
-│   └── Controls/               # Add-UI* control functions
-├── Private/                    # Internal helper functions
-│   ├── Security/               # New-SecureTempFile, etc.
-│   ├── StateManagement/        # Initialize-UIContext, etc.
-│   └── Serialize-UIDefinition.ps1
+PoshUI\
+├── bin\
+│   └── PoshUI.exe                  # the engine (where the module looks for it)
+└── PoshUI.Canvas\
+    ├── PoshUI.Canvas.psd1          # manifest: version, exported functions
+    ├── PoshUI.Canvas.psm1          # loader: engine version + signature check, dot-sources Private\ and Public\
+    ├── Public\
+    │   ├── New-PoshUICanvas.ps1    # starts a definition
+    │   ├── Add-UICanvasPage.ps1    # adds a page
+    │   ├── Controls\CanvasControls.ps1   # the Add-UICanvas* control cmdlets
+    │   ├── Flow.ps1                # composites: wizard nav, pickers, script cards, workflows
+    │   ├── Runtime.ps1             # stubs for the runtime cmdlets (the engine injects the real ones)
+    │   ├── Set-UITheme.ps1         # theme presets and palettes
+    │   ├── Show-PoshUICanvas.ps1   # hands the definition to the engine and returns the values
+    │   └── New-PoshUIApp.ps1       # makes MyApp.exe from a .app.json
+    └── Private\
+        ├── _AddCanvasControl.ps1   # the one helper every control cmdlet ends in
+        ├── _Project.ps1            # grid-row and tree-node projection, the nesting guard
+        ├── _Esc.ps1                # the one escape for values baked into generated code
+        ├── New-SecureTempFile.ps1  # user-only temp files
+        ├── Get-PoshUIEnginePath.ps1
+        └── Set-PoshUIExeResources.ps1
 ```
 
-## Component Roles
+## Component roles
 
-### 1. Module Manifest (.psd1)
-Defines the module version, dependencies, and exports. All PoshUI modules target PowerShell 5.1 and .NET Framework 4.8.
+- **Manifest (`.psd1`)**: module version (2.0.0) and exports. Targets Windows PowerShell 5.1; PowerShell 7 works
+  for authoring.
+- **Loader (`.psm1`)**: warns when the engine it would launch is older than the module needs or is not the signed
+  build (`POSHUI_SKIP_SIGCHECK=1` silences the second warning for a development build).
+- **Public\\**: the authoring cmdlets, the composites built from them, and the runtime stubs. A runtime cmdlet
+  called outside the running app only warns.
+- **Private\\**: the shared hot path, the data projection, the escape and the secure file writer.
 
-### 2. Classes/
-Contains the `UIDefinition` and `UIStep` class extensions specific to that module. For example, the Wizard module's `UIDefinition` class is hardcoded with `Template = 'Wizard'`.
+## State
 
-### 3. Public/
-This directory contains the user-facing cmdlets. They are organized into logical subfolders:
-- **Core**: The primary functions used to start and end a UI session.
-- **Steps**: Functions for adding navigation pages.
-- **Controls**: The specialized input and display components.
+The definition being built lives in `$Global:_PoshUICanvas` from `New-PoshUICanvas` until `Show-PoshUICanvas`.
+Call `New-PoshUICanvas` again to start a fresh one.
 
-### 4. Private/
-Contains functions that are used internally by the module but not exposed to the user. This includes the serialization logic and security frameworks.
+## Adding a cmdlet
 
-## State Management
-
-Each module maintains its own isolated state using a script-scoped variable:
-- **Wizard**: `$script:CurrentWizard`
-- **Dashboard**: `$script:CurrentDashboard` (aliased to `$script:CurrentWizard` internally for engine compatibility)
-- **Workflow**: `$script:CurrentWorkflow`
-
-This isolation ensures that you can work with multiple module types in the same PowerShell session without data leakage or conflicts.
-
-## Adding New Functions
-
-If you are contributing to PoshUI, always place new cmdlets in the `Public/Controls` directory and ensure they follow the `Add-UI<Name>` naming convention.
+A control cmdlet is a thin wrapper: it folds its own options into a property bag and makes **one** call to
+`_AddCanvasControl` with that bag and its `$PSBoundParameters`. Every extra function call costs about 0.15 ms per
+control on Windows PowerShell 5.1, paid at every app start, so keep wrappers to that one call. Export the new
+name from both the `.psd1` and the `.psm1`. See [Extending PoshUI](../development/extending.md).
 
 Next: [Logging](./logging.md)
