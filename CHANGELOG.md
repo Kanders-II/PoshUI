@@ -24,6 +24,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same scanner (`TrustPolicy.ScanIslandMarkup`), which reads the XML and so also refuses `XmlDataProvider`,
   `WebBrowser`, `Frame`, `x:Class`, a renamed `x:` prefix, a `ResourceDictionary` with a `Source`, a DTD and a
   processing instruction. The designer notes on import when strict trust would refuse an island.
+- **The duplicate-name warning reports only a different control.** Declaring the same control again under its
+  name (a step window on every page that runs its workflow) is no longer reported; a second control that differs
+  is, and the warning now says so.
+- **No runtime-cmdlet warnings while a page is built.** A `-Refresh` hook (or any `-Label`/`-Value`/`-Choices`
+  scriptblock) runs once at build time for its first value; the runtime cmdlets it calls no longer warn then. Called
+  directly outside the app, they still do.
+- **Each authoring report is logged once per run.** An unused property, an island's strict-trust note and the
+  engine signature line were repeated on every page build (dozens of times in one session); each now appears once.
+- **A label honours `TextWrapping`.** Labels still wrap by default; `-Properties @{ TextWrapping = 'NoWrap' }`
+  turns it off.
+
+### Fixed
+- **A password field shows its placeholder.** `Add-UICanvasPassword -Placeholder` always sent the hint, but the
+  field never drew it. It now shows while the field is empty, in the masked and the revealed view.
+- **Strict trust accepts the WindowChrome mapping.** `xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"`
+  for `shell:WindowChrome.IsHitTestVisibleInChrome` - the pattern the guide gives for buttons in a chromeless
+  toolbar - is allowed; any other type from that namespace, and any other mapping, is still refused.
 
 ## [2.0.0] - 2026-11-07
 

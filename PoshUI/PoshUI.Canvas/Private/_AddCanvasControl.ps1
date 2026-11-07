@@ -36,7 +36,7 @@ function script:_AddCanvasControl {
     $label = $null; $value = $null; $choices = $null
     if ($hasLabel) {
         $label = $Bound['Label']
-        if ($label -is [scriptblock]) { $label = & $label }
+        if ($label -is [scriptblock]) { $script:_AuthorEval = $true; try { $label = & $label } finally { $script:_AuthorEval = $false } }
         # A label is one string. A scriptblock that emits several values (or an array) is an authoring mistake,
         # refused as before (the helper's old [string] parameter rejected multi-element collections) rather
         # than silently space-joined by the [string] cast below.
@@ -44,21 +44,24 @@ function script:_AddCanvasControl {
             throw ("PoshUI: -Label on {0}{1} resolved to {2} values; a label must be a single string (join them first)." -f $Type, $(if ($Bound['Name']) { " '$($Bound['Name'])'" }), $label.Count)
         }
     }
-    if ($hasValue) { $value = $Bound['Value']; if ($value -is [scriptblock]) { $value = & $value } }
-    if ($Bound.ContainsKey('Choices')) { $choices = $Bound['Choices']; if ($choices -is [scriptblock]) { $choices = & $choices }; $choices = [string[]]$choices }
+    # A -Refresh hook's body runs once here for its first value, outside the app: the runtime cmdlets it calls are
+    # stubs that would warn on every hook (2.1: they stay quiet while $script:_AuthorEval is set).
+    if ($hasValue) { $value = $Bound['Value']; if ($value -is [scriptblock]) { $script:_AuthorEval = $true; try { $value = & $value } finally { $script:_AuthorEval = $false } } }
+    if ($Bound.ContainsKey('Choices')) { $choices = $Bound['Choices']; if ($choices -is [scriptblock]) { $script:_AuthorEval = $true; try { $choices = & $choices } finally { $script:_AuthorEval = $false } }; $choices = [string[]]$choices }
 
     $name = [string]$Bound['Name']
+    $dupPage = $null; $dupOf = $null
     $ctrl = @{ Type = $Type }
     if ($name) {
         $ctrl.Name = $name
         # The app keeps ONE registry of names: a second control with the same -Name silently replaces the first for
         # Get/Set-UICanvasValue and actions. Say so here, naming both places; a hashtable lookup, nothing more.
         if (-not $ctx.ContainsKey('Names')) { $ctx.Names = @{} }
+        if (-not $ctx.ContainsKey('NameCtrls')) { $ctx.NameCtrls = @{} }
         $names = $ctx.Names
         $where = $ctx.CurrentStep.Title
-        if ($names.ContainsKey($name)) {
-            Write-Warning ("PoshUI: a control named '{0}' already exists on page '{1}'; this {2} on page '{3}' replaces it at run time (Get/Set-UICanvasValue and actions reach only the last one). Give it another -Name." -f $name, $names[$name], $Type, $where)
-        } else { $names[$name] = $where }
+        if ($names.ContainsKey($name)) { $dupPage = $names[$name]; $dupOf = $ctx.NameCtrls[$name] }   # judged below, once complete
+        else { $names[$name] = $where; $ctx.NameCtrls[$name] = $null }
     }
     if ($hasLabel)                               { $ctrl.Label = [string]$label }
     if ($null -ne $Bound['X'])                   { $ctrl.X = [double]$Bound['X'] }
@@ -123,8 +126,32 @@ function script:_AddCanvasControl {
         $ctrl.Properties = $bag
     }
 
+    # The same declaration again - a step window declared on every page that runs its workflow, say - is a deliberate
+    # re-declaration, not a collision: the page shown last owns the name and both copies behave alike. Only a second
+    # control that DIFFERS is reported. The comparison runs on a collision only, never on the common path.
+    if ($name) {
+        if ($null -ne $dupPage) {
+            if ($null -eq $dupOf -or (_Fingerprint $dupOf) -ne (_Fingerprint $ctrl)) {
+                Write-Warning ("PoshUI: a control named '{0}' already exists on page '{1}'; this {2} on page '{3}' is a different control and replaces it at run time (Get/Set-UICanvasValue and actions reach only the last one). Give it another -Name." -f $name, $dupPage, $Type, $where)
+            }
+        } else { $ctx.NameCtrls[$name] = $ctrl }
+    }
+
     $stack = $ctx.TargetStack
     if ($stack -and $stack.Count -gt 0) { $stack.Peek().Add($ctrl) }
     else                                { $ctx.CurrentStep.Controls.Add($ctrl) }
     $ctrl
+}
+
+# A control's content as one string, keys sorted at every level, for comparing two declarations of one name.
+# Off the hot path: called only when a name collides.
+function script:_Fingerprint($x) {
+    if ($null -eq $x) { return 'null' }
+    if ($x -is [string] -or $x -is [ValueType]) { return ([string]$x).Replace('|', '||') }
+    if ($x -is [scriptblock]) { return 'sb:' + $x.ToString() }
+    if ($x -is [System.Collections.IDictionary]) {
+        return '{' + ((@($x.Keys | ForEach-Object { [string]$_ } | Sort-Object) | ForEach-Object { $_ + '=' + (_Fingerprint $x[$_]) }) -join '|') + '}'
+    }
+    if ($x -is [System.Collections.IEnumerable]) { return '[' + ((@($x) | ForEach-Object { _Fingerprint $_ }) -join '|') + ']' }
+    return [string]$x
 }

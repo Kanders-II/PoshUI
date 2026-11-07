@@ -730,7 +730,7 @@ Add-UICanvasPassword -Name pwd1 -Placeholder 'Password'
 
 | Property | Type | Values |
 |---|---|---|
-| `Placeholder` * | String |  |
+| `Placeholder` | String |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 

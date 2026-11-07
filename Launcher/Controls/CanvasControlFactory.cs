@@ -535,7 +535,7 @@ namespace Launcher.Controls
                                 IsReadOnly = true,
                                 IsReadOnlyCaretVisible = false,
                                 IsTabStop = false,
-                                TextWrapping = TextWrapping.Wrap,
+                                TextWrapping = LabelWrapping(c),
                                 BorderThickness = new Thickness(0),
                                 BorderBrush = Brushes.Transparent,
                                 Background = Brushes.Transparent,
@@ -547,7 +547,7 @@ namespace Launcher.Controls
                             return tb;   // ApplyCommonStyle handles Foreground/FontSize/FontFamily
                         }
 
-                        var t = new TextBlock { Text = labelText, TextWrapping = TextWrapping.Wrap };
+                        var t = new TextBlock { Text = labelText, TextWrapping = LabelWrapping(c) };
                         ApplyText(c, t);
                         return t;
                     }
@@ -2521,7 +2521,9 @@ namespace Launcher.Controls
                     Launcher.Services.AuditLogger.LogSecurityViolation("Island markup refused", DescribeControl(c) + " uses '" + finding + "'");
                     return new TextBlock { Text = "[Xaml refused] the markup uses " + finding + " (strict trust)", Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
                 }
-                Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + " uses '" + finding + "': built at default trust, refused at strict (POSHUI_TRUST=strict)", component: "CanvasControlFactory");
+                lock (IslandNotes)
+                    if (IslandNotes.Add(DescribeControl(c) + "|" + finding))   // once per island per run, not once per page build
+                        Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + " uses '" + finding + "': built at default trust, refused at strict (POSHUI_TRUST=strict)", component: "CanvasControlFactory");
             }
 
             // Inject the WPF namespaces if the author didn't (so a bare <Grid>…</Grid> parses).
@@ -2566,6 +2568,8 @@ namespace Launcher.Controls
         /// control (several are stacked vertically); a Panel takes them all. Parts were registered before the slots are
         /// filled, so a slot's controls are never mistaken for island parts.
         /// </summary>
+        private static readonly HashSet<string> IslandNotes = new HashSet<string>(StringComparer.Ordinal);
+
         private static void FillSlots(UIControlJson c, CanvasControl cc, FrameworkElement root, Action<string, string> onEvent)
         {
             var slots = Dict(c, "Slots");
@@ -2654,6 +2658,15 @@ namespace Launcher.Controls
             }
         }
 
+        /// <summary>A label wraps unless -Properties says otherwise: TextWrapping = 'NoWrap' or 'WrapWithOverflow'.</summary>
+        private static TextWrapping LabelWrapping(UIControlJson c)
+        {
+            var v = PStr(c, "TextWrapping");
+            if (string.IsNullOrEmpty(v)) return TextWrapping.Wrap;
+            TextWrapping w;
+            return Enum.TryParse(v.Trim(), true, out w) ? w : TextWrapping.Wrap;
+        }
+
         /// <summary>Password field with a reveal (eye) toggle: a masked PasswordBox + an overlaid TextBox kept in sync.</summary>
         private static FrameworkElement BuildPassword(UIControlJson c, string name, CanvasControl cc)
         {
@@ -2698,6 +2711,27 @@ namespace Launcher.Controls
             grid.Children.Add(pb);
             grid.Children.Add(tb);
             grid.Children.Add(reveal);
+
+            // -Placeholder: the hint the cmdlet always sent and the field never showed (before 2.1). Shown while
+            // the field is empty, in either view (masked or revealed), and never hit-testable.
+            string placeholder = PStr(c, "Placeholder");
+            if (!string.IsNullOrEmpty(placeholder))
+            {
+                var hint = new TextBlock
+                {
+                    Text = placeholder,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x94, 0xA6)),
+                    FontStyle = FontStyles.Italic,
+                    IsHitTestVisible = false,
+                    Margin = new Thickness(10, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                grid.Children.Add(hint);
+                Action syncHint = () => hint.Visibility = pb.SecurePassword.Length == 0 && string.IsNullOrEmpty(tb.Text) ? Visibility.Visible : Visibility.Collapsed;
+                pb.PasswordChanged += (s, e) => syncHint();
+                tb.TextChanged += (s, e) => syncHint();
+                syncHint();
+            }
 
             if (cc != null)
             {

@@ -152,7 +152,8 @@ the temp `result.json` is deleted after read.
   a composite's `-Name` may not contain a quote or a line break.
 - **Strict trust** (2.0) — `POSHUI_TRUST=strict` in the environment, or `"Trust": "Strict"` in an app's
   `.app.json` (either one is enough; the environment can tighten, never loosen): island markup that can reach
-  code (`x:Code`, `ObjectDataProvider`, `clr-namespace:`, `x:FactoryMethod`, `x:Static`) is refused with a
+  code (`x:Code`, `ObjectDataProvider`, `clr-namespace:` - except the `System.Windows.Shell` mapping for
+  `WindowChrome` -, `x:FactoryMethod`, `x:Static`) is refused with a
   chip and audited (at default trust it is built with a warning in the log); island and markdown `-Path` reads
   must stay inside the app folder (app mode); the reflection fallback of `Set-UICanvasProperty` is off; an
   unsigned engine is audited. Strict also refuses a legitimate `xmlns:sys="clr-namespace:System..."` island,

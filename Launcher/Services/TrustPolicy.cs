@@ -57,6 +57,11 @@ namespace Launcher.Services
         private static readonly System.Text.RegularExpressions.Regex SystemMapping = new System.Text.RegularExpressions.Regex(@"^clr-namespace:System;assembly=(mscorlib|System\.Runtime|System\.Private\.CoreLib)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         private static readonly string[] Primitives = { "Boolean", "Double", "Single", "Int32", "Int64", "Int16", "Byte", "Decimal", "Char", "String", "TimeSpan" };
         private static readonly System.Text.RegularExpressions.Regex PlainStaticMember = new System.Text.RegularExpressions.Regex(@"^[A-Za-z_]\w*\.[A-Za-z_]\w*$");
+        // System.Windows.Shell, for one thing only: the attached WindowChrome properties a chromeless toolbar needs
+        // (shell:WindowChrome.IsHitTestVisibleInChrome="True"). Nothing in it can run code; anything else from it is
+        // still refused (a TaskbarItemInfo or a JumpList has no place in an island).
+        private static readonly System.Text.RegularExpressions.Regex ShellMapping = new System.Text.RegularExpressions.Regex(@"^clr-namespace:System\.Windows\.Shell;assembly=PresentationFramework$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        private static readonly System.Text.RegularExpressions.Regex ShellMappingText = new System.Text.RegularExpressions.Regex(@"=\s*([""'])\s*clr-namespace:System\.Windows\.Shell;assembly=PresentationFramework\s*\1", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         private static readonly System.Text.RegularExpressions.Regex MarkupExtension = new System.Text.RegularExpressions.Regex(@"\{\s*(\w+:)?\s*(Static|FactoryMethod)\b\s*([^}]*)\}");
 
         /// <summary>The first risky construct in island markup (its name, e.g. "ObjectDataProvider"), or null when there
@@ -78,10 +83,11 @@ namespace Launcher.Services
         {
             construct = null;
             if (string.IsNullOrWhiteSpace(markup)) return null;
+            var textOnly = ShellMappingText.Replace(markup, "=\"\"");   // the WindowChrome mapping is judged below, in the XML
             foreach (var f in ForbiddenText)
             {
                 if (theme && (f == "clr-namespace:" || f == "x:Static")) continue;   // checked below, member by member
-                if (markup.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) { construct = f; return "uses " + f; }
+                if (textOnly.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) { construct = f; return "uses " + f; }
             }
             var xml = markup.TrimStart('﻿');
             if (xml.IndexOf("xmlns", StringComparison.OrdinalIgnoreCase) < 0)
@@ -104,7 +110,8 @@ namespace Launcher.Services
                         if (ns == XamlNs && Array.IndexOf(ForbiddenXamlNames, local) >= 0 && !(theme && isStatic)) { construct = "x:" + local; return "uses x:" + local; }
                         var head = local.Split('.')[0];
                         if (Array.IndexOf(ForbiddenElements, head) >= 0) { construct = head; return "uses " + local; }
-                        if (ns.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase)
+                        bool shellChrome = ShellMapping.IsMatch(ns) && (local == "WindowChrome" || local.StartsWith("WindowChrome.", StringComparison.Ordinal));
+                        if (ns.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase) && !shellChrome
                             && (!theme || !SystemMapping.IsMatch(ns) || Array.IndexOf(Primitives, local) < 0)) { construct = "clr-namespace:"; return "uses " + r.Name + " from a mapped CLR namespace"; }
                         if (isStatic)
                         {
@@ -119,10 +126,13 @@ namespace Launcher.Services
                             {
                                 var v = r.Value.Trim();
                                 bool clr = v.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase) || v.StartsWith("assembly:", StringComparison.OrdinalIgnoreCase) || v.IndexOf("assembly=", StringComparison.OrdinalIgnoreCase) >= 0;
-                                if (clr && !(theme && SystemMapping.IsMatch(v))) { construct = "clr-namespace:"; return "maps a CLR namespace (" + v + ")"; }
+                                if (clr && !(theme && SystemMapping.IsMatch(v)) && !ShellMapping.IsMatch(v)) { construct = "clr-namespace:"; return "maps a CLR namespace (" + v + ")"; }
                                 continue;
                             }
                             if (r.NamespaceURI == XamlNs && Array.IndexOf(ForbiddenXamlNames, r.LocalName) >= 0) { construct = "x:" + r.LocalName; return "uses x:" + r.LocalName; }
+                            if (ShellMapping.IsMatch(r.NamespaceURI) && !r.LocalName.StartsWith("WindowChrome.", StringComparison.Ordinal)) { construct = "clr-namespace:"; return "uses " + r.Name + " from System.Windows.Shell (only WindowChrome is allowed)"; }
+                            if (r.NamespaceURI.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase) && !ShellMapping.IsMatch(r.NamespaceURI)
+                                && !(theme && SystemMapping.IsMatch(r.NamespaceURI))) { construct = "clr-namespace:"; return "uses " + r.Name + " from a mapped CLR namespace"; }
                             if (rd && r.LocalName == "Source") { construct = "ResourceDictionary Source"; return "loads a ResourceDictionary from a Source"; }
                             foreach (System.Text.RegularExpressions.Match sm in MarkupExtension.Matches(r.Value))
                             {
@@ -183,7 +193,7 @@ namespace Launcher.Services
                 AuditLogger.LogSecurityViolation("Unsigned engine - start refused", msg);
                 return false;
             }
-            LoggingService.Warn(msg, component: "TrustPolicy");
+            // SignatureValidator has logged the failure itself; one line here would repeat it.
             if (IsStrict) AuditLogger.LogSecurityViolation("Unsigned engine (strict trust)", msg);
             return true;
         }

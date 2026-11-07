@@ -18,6 +18,16 @@ namespace Launcher.Controls
     /// Both build controls via <see cref="CanvasControlFactory"/>. Code-only UserControl (no XAML).</summary>
     public class CanvasView : UserControl
     {
+        // A page is rebuilt on every visit (and a hook can rebuild parts of it), so the same authoring report came
+        // out dozens of times per run. Each distinct line is logged once per run.
+        private static readonly HashSet<string> Reported = new HashSet<string>(StringComparer.Ordinal);
+        private static void ReportOnce(string m)
+        {
+            bool first;
+            lock (Reported) first = Reported.Add(m);
+            if (first) Launcher.Services.LoggingService.Warn(m, component: "CanvasControlFactory");
+        }
+
         private readonly Canvas _surface = new Canvas();
         private readonly ScrollViewer _scroller;
         private CanvasViewModel _builtVm;
@@ -109,8 +119,7 @@ namespace Launcher.Controls
             // which turns an author mistake into a wrong-looking screen with a clean log.
             try
             {
-                CanvasControlFactory.WarnUnreadProperties(pageContainer,
-                    m => Launcher.Services.LoggingService.Warn(m, component: "CanvasControlFactory"));
+                CanvasControlFactory.WarnUnreadProperties(pageContainer, ReportOnce);
             }
             catch { }
 
@@ -184,7 +193,7 @@ namespace Launcher.Controls
             try
             {
                 foreach (var c in built)
-                    CanvasControlFactory.WarnUnreadProperties(c, m => Launcher.Services.LoggingService.Warn(m, component: "CanvasControlFactory"));
+                    CanvasControlFactory.WarnUnreadProperties(c, ReportOnce);
             }
             catch { }
             if (bridge != null) _pageScope = bridge.RegisterPage(roots);
