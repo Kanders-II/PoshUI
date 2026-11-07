@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Canvas controls inside XAML islands.** `Add-UICanvasXaml -Slots @{ name = { Add-UICanvas* ... } }` fills a
+  named `ContentControl`, `Border` or `Panel` in the markup with controls the engine builds, so `-Action`, `-Async`,
+  `-Bind`, validation and toasts work inside a layout written in XAML.
+- **Island parts bound to state.** `Add-UICanvasXaml -Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive
+  state like `-Bind` on a control: two-way for inputs, a `{key}` template for text.
+- **Designer:** importing a `.xaml` file from a WPF project unwraps a `Window`/`Page`/`UserControl` root, removes
+  `x:Class`, and turns each event handler attribute into an `-Actions` stub; empty named hosts become slots you
+  drop controls into in the tree, and the preview traces slot controls to their lines.
+
+### Changed
+- **One island rule set.** Strict trust, the designer's XAML import and design packs now check markup with the
+  same scanner (`TrustPolicy.ScanIslandMarkup`), which reads the XML and so also refuses `XmlDataProvider`,
+  `WebBrowser`, `Frame`, `x:Class`, a renamed `x:` prefix, a `ResourceDictionary` with a `Source`, a DTD and a
+  processing instruction. The designer notes on import when strict trust would refuse an island.
+
 ## [2.0.0] - 2026-11-07
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through

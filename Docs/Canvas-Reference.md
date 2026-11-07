@@ -263,6 +263,28 @@ Add-UICanvasXaml -Markup '<StackPanel><Button x:Name="go" Content="Run"/><TextBl
     -Actions @{ go = { Set-UICanvasValue -Name out -Value 'ran' } }
 ```
 
+**Slots** *(2.1)*: `-Slots @{ name = { Add-UICanvas* ... } }` fills a named element of the markup with Canvas
+controls, built by the engine — so `-Action`, `-Async`, `-Bind`, validation and toasts work inside a layout written
+in XAML. A `ContentControl` or `Border` takes one control (several are stacked); a `Panel` takes them all. A slot
+control's `-X`/`-Y` mean nothing there.
+
+**Part binding** *(2.1)*: `-Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive state exactly as `-Bind` does
+for a control: two-way for an input (`TextBox`, `ComboBox`, `CheckBox`, `Slider`, `DatePicker`, ...), a
+`'text {key}'` template for a `TextBlock`.
+
+```powershell
+New-UICanvasState @{ name = 'World' }
+Add-UICanvasXaml -Name card -Markup @'
+<StackPanel>
+  <TextBox x:Name="who"/>
+  <TextBlock x:Name="greeting"/>
+  <ContentControl x:Name="actions"/>
+</StackPanel>
+'@ -Bind @{ who = 'name'; greeting = 'Hello, {name}!' } -Slots @{
+    actions = { Add-UICanvasButton 'Slow job' -Async -Action { Start-Sleep 2; Show-UICanvasToast -Message 'done' } }
+}
+```
+
 ## Secondary windows
 Declared at authoring time, opened on demand. The template is **deserialized and rebuilt on every open**, so a
 control reading a file (e.g. `Add-UICanvasMarkdown -Path`) re-reads it each time — write to one fixed path and a

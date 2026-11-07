@@ -403,11 +403,18 @@ Renders a PNG/JPG/etc. `-Source` is an alias of `-Value`.
 
 ### Add-UICanvasXaml  (escape hatch)
 ```
-Add-UICanvasXaml [-Name <s>] [-Markup <xaml-string>] [-Path <xaml-file>]
+Add-UICanvasXaml [-Name <s>] [-Markup <xaml-string>] [-Path <xaml-file>] [-Actions @{ part = { } }]
+  [-Slots @{ slot = { Add-UICanvas* ... } }] [-Bind @{ part = 'stateKey' }]
 ```
 Splices raw WPF XAML for anything the cmdlets don't cover. Named elements inside (including the root) are
-registered and addressable via `Set-UICanvasProperty`/`Get-UICanvasValue`. Theme brushes resolve via
-`{DynamicResource ...}`. Use sparingly.
+registered and addressable via `Set-UICanvasProperty`/`Get-UICanvasValue`; `-Actions` runs on what a part does
+(a click, a change, a selection). Theme brushes resolve via `{DynamicResource ...}`.
+- **`-Slots`** *(2.1)*: a named `ContentControl`, `Border` or `Panel` in the markup receives Canvas controls built by
+  the engine (actions, `-Async`, `-Bind`, validation all work). XAML does the layout, Canvas the behaviour.
+- **`-Bind`** *(2.1)*: part name -> state key, two-way for inputs, a `{key}` template for a `TextBlock`.
+- The designer imports a `.xaml` file from a WPF project as an island: a `Window`/`Page`/`UserControl` root gives
+  way to its content, `x:Class` goes, and each `Click="OnSave"`-style handler becomes an `-Actions` stub; empty named
+  hosts get `-Slots` blocks you drop controls into in the tree.
 
 ---
 

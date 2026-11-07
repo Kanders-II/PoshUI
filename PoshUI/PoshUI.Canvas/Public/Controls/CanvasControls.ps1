@@ -490,11 +490,35 @@ function Add-UICanvasXaml {
     param([string]$Name, [string]$Markup, [string]$Path,
         # Name -> scriptblock for x:Name'd controls INSIDE the markup (e.g. a <Button x:Name='go'/>).
         [hashtable]$Actions,
+        # Slot name -> scriptblock of Add-UICanvas* calls (2.1). The markup names the slot on a ContentControl, a
+        # Border or a Panel (<ContentControl x:Name='body'/>); the controls are built by the engine, so -Action,
+        # -Async, -Bind and validation work inside the XAML layout.
+        [hashtable]$Slots,
+        # Part name -> state key (2.1): ties an x:Name'd part to reactive state the way -Bind does for a control
+        # (two-way for inputs; a 'text {key}' template for a TextBlock).
+        [hashtable]$Bind,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
         [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties)
     $props = @{}
     if ($PSBoundParameters.ContainsKey('Properties')) { foreach ($k in $Properties.Keys) { $props[$k] = $Properties[$k] } }
     if ($PSBoundParameters.ContainsKey('Markup')) { $props.Markup = $Markup }
+    if ($PSBoundParameters.ContainsKey('Slots')) {
+        $slotMap = @{}
+        foreach ($slot in $Slots.Keys) {
+            $body = $Slots[$slot]
+            if ($body -isnot [scriptblock]) { throw "PoshUI: Add-UICanvasXaml -Slots['$slot'] must be a scriptblock of Add-UICanvas* calls." }
+            $kids = [System.Collections.Generic.List[hashtable]]::new()
+            $Global:_PoshUICanvas.TargetStack.Push($kids)
+            try { & $body | Out-Null } finally { [void]$Global:_PoshUICanvas.TargetStack.Pop() }
+            $slotMap[[string]$slot] = @($kids)
+        }
+        $props.Slots = $slotMap
+    }
+    if ($PSBoundParameters.ContainsKey('Bind')) {
+        $bindMap = @{}
+        foreach ($part in $Bind.Keys) { $bindMap[[string]$part] = [string]$Bind[$part] }
+        $props.Binds = $bindMap
+    }
     if ($PSBoundParameters.ContainsKey('Path')) {
         # The engine reads the file from another process, whose working folder is not this script's: a relative
         # path is resolved here, against the CALLING script's folder (a dot-sourced file's own folder), as written.

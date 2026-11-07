@@ -1362,9 +1362,12 @@ Add-UICanvasXaml -Name island1 -Markup '<Border Width="120" Height="40" Backgrou
 
 | Property | Type | Values |
 |---|---|---|
+| `Binds` | String |  |
 | `Markup` | String |  |
 | `Path` | String |  |
 | `Actions` * | Hashtable |  |
+| `Slots` * | Hashtable |  |
+| `Bind` * | Hashtable |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 

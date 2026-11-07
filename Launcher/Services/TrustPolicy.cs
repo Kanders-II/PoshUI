@@ -41,16 +41,101 @@ namespace Launcher.Services
 
         private static bool IsStrictWord(string s) { return !string.IsNullOrWhiteSpace(s) && string.Equals(s.Trim(), "strict", StringComparison.OrdinalIgnoreCase); }
 
-        // XAML that can reach code: inline code, a provider that calls any method of any type, a CLR namespace
-        // import (the way to name such a type), a factory method, a static member. Case-sensitive like XML.
-        private static readonly string[] IslandMarkers = { "x:Code", "ObjectDataProvider", "clr-namespace:", "x:FactoryMethod", "x:Static" };
+        // ── island markup ────────────────────────────────────────────────────────────
+        // One rule set for every door markup comes through: the engine at strict trust (and its default-trust warning),
+        // the designer's XAML import, and design packs. Markup that can reach code or load something is refused: inline
+        // code, a provider that calls any method of any type or loads XML, a CLR namespace mapping (the way to name any
+        // type), a factory method, a static member, x:Class and its kin, a control that navigates, a ResourceDictionary
+        // with a Source, a DTD, a processing instruction. The text is checked first, then the XML, so a renamed prefix
+        // hides nothing.
 
-        /// <summary>The first risky construct in island markup, or null when there is none.</summary>
+        private const string PresentationNs = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        private const string XamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+        private static readonly string[] ForbiddenText = { "x:Code", "ObjectDataProvider", "clr-namespace:", "x:FactoryMethod", "x:Static" };
+        private static readonly string[] ForbiddenElements = { "ObjectDataProvider", "XmlDataProvider", "WebBrowser", "Frame" };
+        private static readonly string[] ForbiddenXamlNames = { "Code", "FactoryMethod", "Static", "Class", "Subclass", "ClassModifier", "Arguments" };
+        private static readonly System.Text.RegularExpressions.Regex SystemMapping = new System.Text.RegularExpressions.Regex(@"^clr-namespace:System;assembly=(mscorlib|System\.Runtime|System\.Private\.CoreLib)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        private static readonly string[] Primitives = { "Boolean", "Double", "Single", "Int32", "Int64", "Int16", "Byte", "Decimal", "Char", "String", "TimeSpan" };
+        private static readonly System.Text.RegularExpressions.Regex PlainStaticMember = new System.Text.RegularExpressions.Regex(@"^[A-Za-z_]\w*\.[A-Za-z_]\w*$");
+        private static readonly System.Text.RegularExpressions.Regex MarkupExtension = new System.Text.RegularExpressions.Regex(@"\{\s*(\w+:)?\s*(Static|FactoryMethod)\b\s*([^}]*)\}");
+
+        /// <summary>The first risky construct in island markup (its name, e.g. "ObjectDataProvider"), or null when there
+        /// is none. Markup that is not well-formed XML has no finding here: the parser reports it.</summary>
         public static string CheckIslandMarkup(string markup)
         {
-            if (string.IsNullOrEmpty(markup)) return null;
-            foreach (var m in IslandMarkers)
-                if (markup.IndexOf(m, StringComparison.Ordinal) >= 0) return m;
+            string construct;
+            var reason = ScanIslandMarkup(markup, false, out construct);
+            return reason == null ? null : construct;
+        }
+
+        /// <summary>
+        /// Why markup is refused ("uses ObjectDataProvider", ...), or null when it passes. <paramref name="construct"/>
+        /// names the offending construct, or is null when the markup is not well-formed XML. <paramref name="theme"/>
+        /// allows the two things a ResourceDictionary written by XamlWriter needs: the System primitives (s:Double, ...)
+        /// through clr-namespace:System, and x:Static on an unprefixed WPF enum member (VerticalAlignment.Center).
+        /// </summary>
+        public static string ScanIslandMarkup(string markup, bool theme, out string construct)
+        {
+            construct = null;
+            if (string.IsNullOrWhiteSpace(markup)) return null;
+            foreach (var f in ForbiddenText)
+            {
+                if (theme && (f == "clr-namespace:" || f == "x:Static")) continue;   // checked below, member by member
+                if (markup.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) { construct = f; return "uses " + f; }
+            }
+            var xml = markup.TrimStart('﻿');
+            if (xml.IndexOf("xmlns", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(xml, @"<\s*([A-Za-z0-9_.:]+)");
+                if (m.Success) xml = xml.Insert(m.Index + m.Length, " xmlns=\"" + PresentationNs + "\" xmlns:x=\"" + XamlNs + "\"");
+            }
+            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, IgnoreWhitespace = true };
+            try
+            {
+                using (var sr = new StringReader(xml))
+                using (var r = System.Xml.XmlReader.Create(sr, settings))
+                {
+                    while (r.Read())
+                    {
+                        if (r.NodeType == System.Xml.XmlNodeType.ProcessingInstruction && !string.Equals(r.Name, "xml", StringComparison.OrdinalIgnoreCase)) { construct = "processing instruction"; return "holds a processing instruction"; }
+                        if (r.NodeType != System.Xml.XmlNodeType.Element) continue;
+                        var local = r.LocalName; var ns = r.NamespaceURI;
+                        bool isStatic = ns == XamlNs && local == "Static";
+                        if (ns == XamlNs && Array.IndexOf(ForbiddenXamlNames, local) >= 0 && !(theme && isStatic)) { construct = "x:" + local; return "uses x:" + local; }
+                        var head = local.Split('.')[0];
+                        if (Array.IndexOf(ForbiddenElements, head) >= 0) { construct = head; return "uses " + local; }
+                        if (ns.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase)
+                            && (!theme || !SystemMapping.IsMatch(ns) || Array.IndexOf(Primitives, local) < 0)) { construct = "clr-namespace:"; return "uses " + r.Name + " from a mapped CLR namespace"; }
+                        if (isStatic)
+                        {
+                            var member = (r.GetAttribute("Member") ?? "").Trim();
+                            if (!PlainStaticMember.IsMatch(member)) { construct = "x:Static"; return "uses x:Static " + member + " (only an unprefixed WPF enum member)"; }
+                        }
+                        if (!r.HasAttributes) continue;
+                        bool rd = local == "ResourceDictionary";
+                        while (r.MoveToNextAttribute())
+                        {
+                            if (r.Prefix == "xmlns" || r.Name == "xmlns")
+                            {
+                                var v = r.Value.Trim();
+                                bool clr = v.StartsWith("clr-namespace:", StringComparison.OrdinalIgnoreCase) || v.StartsWith("assembly:", StringComparison.OrdinalIgnoreCase) || v.IndexOf("assembly=", StringComparison.OrdinalIgnoreCase) >= 0;
+                                if (clr && !(theme && SystemMapping.IsMatch(v))) { construct = "clr-namespace:"; return "maps a CLR namespace (" + v + ")"; }
+                                continue;
+                            }
+                            if (r.NamespaceURI == XamlNs && Array.IndexOf(ForbiddenXamlNames, r.LocalName) >= 0) { construct = "x:" + r.LocalName; return "uses x:" + r.LocalName; }
+                            if (rd && r.LocalName == "Source") { construct = "ResourceDictionary Source"; return "loads a ResourceDictionary from a Source"; }
+                            foreach (System.Text.RegularExpressions.Match sm in MarkupExtension.Matches(r.Value))
+                            {
+                                if (theme && sm.Groups[2].Value == "Static" && PlainStaticMember.IsMatch(sm.Groups[3].Value.Trim())) continue;
+                                construct = "x:" + sm.Groups[2].Value;
+                                return "uses an x:" + sm.Groups[2].Value + " markup extension" + (theme ? " on " + sm.Groups[3].Value.Trim() : "");
+                            }
+                        }
+                        r.MoveToElement();
+                    }
+                }
+            }
+            catch (System.Xml.XmlException ex) { return "is not well-formed XML: " + ex.Message; }
             return null;
         }
 

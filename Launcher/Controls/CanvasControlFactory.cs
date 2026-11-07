@@ -2438,6 +2438,7 @@ namespace Launcher.Controls
             try
             {
                 object v = P(c, key);
+                var pso = v as System.Management.Automation.PSObject; if (pso != null) v = pso.BaseObject;
                 if (v == null) { var json = PStr(c, key + "Json"); if (string.IsNullOrWhiteSpace(json)) return outp; v = Launcher.Services.MiniJson.Parse(json); }
                 else if (v is string) { var text = (string)v; if (string.IsNullOrWhiteSpace(text)) return outp; v = Launcher.Services.MiniJson.Parse(text); }
                 if (v is System.Collections.IEnumerable en && !(v is string) && !(v is System.Collections.IDictionary))
@@ -2454,6 +2455,7 @@ namespace Launcher.Controls
             try
             {
                 object v = P(c, key);
+                var pso = v as System.Management.Automation.PSObject; if (pso != null) v = pso.BaseObject;   // a value set from PowerShell may arrive wrapped
                 if (v == null) { var json = PStr(c, key + "Json"); if (string.IsNullOrWhiteSpace(json)) return null; v = Launcher.Services.MiniJson.Parse(json); }
                 else if (v is string) v = Launcher.Services.MiniJson.Parse((string)v);
                 return v as System.Collections.IDictionary;
@@ -2540,13 +2542,82 @@ namespace Launcher.Controls
             if (root == null)
                 return new TextBlock { Text = "[Xaml: root is not a FrameworkElement]", Foreground = Brush("#F87171") };
 
-            RegisterNamedXaml(root, cc, onEvent, c.XamlActions);
+            // -Bind (2.1): part name -> state key. The part's own definition carries the key, so the bridge binds it
+            // exactly like a Canvas control's -Bind (two-way for inputs, a {key} template for text).
+            var binds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var bindMap = Dict(c, "Binds");
+            if (bindMap != null)
+                foreach (System.Collections.DictionaryEntry e in bindMap)
+                    if (e.Key != null && e.Value != null && !string.IsNullOrWhiteSpace(e.Value.ToString())) binds[e.Key.ToString()] = e.Value.ToString();
+            RegisterNamedXaml(root, cc, onEvent, c.XamlActions, binds);
+            foreach (var part in binds.Keys)
+                if (System.Windows.LogicalTreeHelper.FindLogicalNode(root, part) == null)
+                    Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + ": -Bind names a part '" + part + "' the markup does not have", component: "CanvasControlFactory");
+            FillSlots(c, cc, root, onEvent);
             return root;
         }
 
         /// <summary>Walks a parsed XAML logical tree (INCLUDING the root) and registers every x:Name'd element
         /// with the bridge — the named control is often the markup root, so it must be registered too.</summary>
-        private static void RegisterNamedXaml(DependencyObject node, CanvasControl parentCc, Action<string, string> onEvent, Dictionary<string, string> xamlActions = null)
+        /// <summary>
+        /// -Slots (2.1): a named element in the markup that receives Canvas controls. Each slot's controls are built by
+        /// this factory - so -Action, -Async, -OnChange, -Bind, -Refresh and validation all work - and become children
+        /// of the island, so the bridge registers them with the rest of the page. A ContentControl or Decorator takes one
+        /// control (several are stacked vertically); a Panel takes them all. Parts were registered before the slots are
+        /// filled, so a slot's controls are never mistaken for island parts.
+        /// </summary>
+        private static void FillSlots(UIControlJson c, CanvasControl cc, FrameworkElement root, Action<string, string> onEvent)
+        {
+            var slots = Dict(c, "Slots");
+            if (slots == null) return;
+            foreach (System.Collections.DictionaryEntry e in slots)
+            {
+                string slot = e.Key == null ? null : e.Key.ToString();
+                if (string.IsNullOrEmpty(slot)) continue;
+                var host = System.Windows.LogicalTreeHelper.FindLogicalNode(root, slot);
+                if (host == null)
+                {
+                    Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + ": no element named '" + slot + "' to hold -Slots['" + slot + "']", component: "CanvasControlFactory");
+                    continue;
+                }
+                var built = new List<FrameworkElement>();
+                object slotValue = e.Value; var spso = slotValue as System.Management.Automation.PSObject; if (spso != null) slotValue = spso.BaseObject;
+                var items = slotValue as System.Collections.IEnumerable;
+                if (items == null || slotValue is string || slotValue is System.Collections.IDictionary) items = new[] { slotValue };
+                foreach (var o in items)
+                {
+                    if (o == null) continue;
+                    CanvasControl kid;
+                    // A definition object already (the designer materialises slots so it can trace them) or the raw form.
+                    try { kid = Build(o as UIControlJson ?? Launcher.Services.DefinitionReader.MapControl(o), onEvent); }
+                    catch (Exception ex)
+                    {
+                        Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + ": a control in slot '" + slot + "' could not be built: " + ex.Message, component: "CanvasControlFactory");
+                        continue;
+                    }
+                    if (kid == null || kid.Element == null) continue;
+                    // A slot is a flow host: an X/Y a control carried for an absolute page means nothing here.
+                    kid.Element.ClearValue(System.Windows.Controls.Canvas.LeftProperty);
+                    kid.Element.ClearValue(System.Windows.Controls.Canvas.TopProperty);
+                    cc.Children.Add(kid);
+                    built.Add(kid.Element);
+                }
+                if (built.Count == 0) continue;
+                var panel = host as Panel;
+                if (panel != null) { foreach (var el in built) panel.Children.Add(el); continue; }
+                FrameworkElement one = built.Count == 1 ? built[0] : null;
+                if (one == null) { var sp = new StackPanel(); foreach (var el in built) sp.Children.Add(el); one = sp; }
+                if (host is ContentControl) ((ContentControl)host).Content = one;
+                else if (host is Decorator) ((Decorator)host).Child = one;
+                else
+                {
+                    Launcher.Services.LoggingService.Warn("Island " + DescribeControl(c) + ": '" + slot + "' is a " + host.GetType().Name + ", which cannot hold controls (use a ContentControl, a Border or a Panel)", component: "CanvasControlFactory");
+                    foreach (var el in built) cc.Children.RemoveAll(k => ReferenceEquals(k.Element, el));
+                }
+            }
+        }
+
+        private static void RegisterNamedXaml(DependencyObject node, CanvasControl parentCc, Action<string, string> onEvent, Dictionary<string, string> xamlActions = null, Dictionary<string, string> binds = null)
         {
             var fe = node as FrameworkElement;
             if (fe != null && !string.IsNullOrEmpty(fe.Name))
@@ -2556,6 +2627,9 @@ namespace Launcher.Controls
                 // The part's -Actions entry runs on what the part does: a click for a button (a CheckBox or ToggleButton
                 // click too), a text change for an input, a selection for a list, grid or tree, a value for a slider or date.
                 if (xamlActions != null && xamlActions.TryGetValue(fe.Name, out xaScript)) { childDef.Action = xaScript; childDef.OnChange = xaScript; }
+                string bindKey;
+                if (binds != null && binds.TryGetValue(fe.Name, out bindKey))
+                    childDef.Properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase) { { "Bind", bindKey } };
                 var childCc = new CanvasControl { Name = fe.Name, Element = fe, Def = childDef };
                 WireValue(fe, childCc);
                 if (onEvent != null)
@@ -2576,7 +2650,7 @@ namespace Launcher.Controls
             foreach (var obj in System.Windows.LogicalTreeHelper.GetChildren(node))
             {
                 var d = obj as DependencyObject;
-                if (d != null) RegisterNamedXaml(d, parentCc, onEvent, xamlActions);
+                if (d != null) RegisterNamedXaml(d, parentCc, onEvent, xamlActions, binds);
             }
         }
 
@@ -3010,6 +3084,7 @@ namespace Launcher.Controls
                 "DatasetsJson", "ItemsJson", "LinksJson", "NodesJson", "StepsJson",
                 // the same data as objects (2.0): read by the Items/Dict accessors, the bridge or the module
                 "Items", "Nodes", "Datasets", "Links", "Actions", "Content", "State", "Steps",
+                "Slots", "Binds",   // an island's slot controls and part bindings (2.1), read by BuildXaml
                 "Bind", "BindItems", "Key", "AutoStart", "LockNavigation", "Modal", "Topmost",
                 "Resizable", "NoScroll", "Position", "HideTitleBar", "TitleBarColor", "TitleBarText",
 

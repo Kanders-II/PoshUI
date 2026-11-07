@@ -82,6 +82,7 @@ Add-UICanvasChartCard   [-Title] [-Type Bar|Line|Area|Donut|Sparkline][-Labels][
 ```
 Add-UICanvasImage  -Source|-Value <path> [-Properties @{Stretch=}]
 Add-UICanvasXaml   [-Markup <xaml>][-Path <file>][-Actions @{ xamlName = { } }]   # -Actions binds a scriptblock to each x:Name'd control INSIDE the markup
+                   [-Slots @{ slot = { Add-UICanvas* } }][-Bind @{ part = 'key' }]   # 2.1: Canvas controls in named hosts; parts bound to state
 Add-UICanvasRepeater -Items <obj[]> -Template { param($item) ... }
 Add-UICanvasRectangle/Ellipse/Line [-Fill][-Stroke][-StrokeThickness][-CornerRadius]
 Add-UICanvasFolderPicker [-Value][-Placeholder][-Description][-ButtonLabel]
