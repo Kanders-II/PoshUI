@@ -29,7 +29,7 @@ if (`$__cur -ne `$__last) {
 }
 ''
 "@
-    Add-UICanvasLabel -Label ([scriptblock]::Create($watch)) -Name "${Name}_dep" -Refresh $PollSeconds -Visible $false | Out-Null
+    $null = Add-UICanvasLabel -Label ([scriptblock]::Create($watch)) -Name "${Name}_dep" -Refresh $PollSeconds -Visible $false
 }
 
 # ── Generic ──────────────────────────────────────────────────────────────────
@@ -106,7 +106,7 @@ function Add-UICanvasToolbar {
     $linkMeta = @()
     foreach ($l in $Links) {
         $evt = '__tbl_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-        _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l)'") } | Out-Null
+        $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l)'") }
         $linkMeta += [ordered]@{ text = [string]$l; evt = $evt }
     }
     $props.Links = @($linkMeta)
@@ -114,8 +114,8 @@ function Add-UICanvasToolbar {
     $actMeta = @()
     foreach ($a in $Actions) {
         $evt = if ($a.Name) { [string]$a.Name } else { '__tba_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
-        if ($a.Action)   { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action; Async = [bool]$a.Async } | Out-Null }
-        elseif ($a.Page) { _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $a.Page)'") } | Out-Null }
+        if ($a.Action)   { $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$a.Action; Async = [bool]$a.Async } }
+        elseif ($a.Page) { $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $a.Page)'") } }
         $actMeta += [ordered]@{ icon = [string]$a.Icon; image = [string]$a.Image; tooltip = [string]$a.Tooltip; evt = $evt }
     }
     $props.Actions = @($actMeta)
@@ -175,8 +175,8 @@ function Add-UICanvasFooter {
         if ($l -is [string]) { $linkMeta += [ordered]@{ text = $l; evt = '' } }
         else {
             $evt = ''
-            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action; Async = [bool]$l.Async } | Out-Null }
-            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l.Page)'") } | Out-Null }
+            if ($l.Action)   { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]$l.Action; Async = [bool]$l.Async } }
+            elseif ($l.Page) { $evt = '__ftl_' + [guid]::NewGuid().ToString('N').Substring(0, 8); $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = [scriptblock]::Create("Show-UICanvasPage '$(_Esc $l.Page)'") } }
             $linkMeta += [ordered]@{ text = [string]$l.Text; evt = $evt }
         }
     }
@@ -509,7 +509,7 @@ function Add-UICanvasXaml {
             if ($body -isnot [scriptblock]) { throw "PoshUI: Add-UICanvasXaml -Slots['$slot'] must be a scriptblock of Add-UICanvas* calls." }
             $kids = [System.Collections.Generic.List[hashtable]]::new()
             $Global:_PoshUICanvas.TargetStack.Push($kids)
-            try { & $body | Out-Null } finally { [void]$Global:_PoshUICanvas.TargetStack.Pop() }
+            try { $null = & $body } finally { [void]$Global:_PoshUICanvas.TargetStack.Pop() }
             $slotMap[[string]$slot] = @($kids)
         }
         $props.Slots = $slotMap
@@ -801,7 +801,7 @@ function Add-UICanvasMenu {
         elseif ($n.Action -or $n.Page) {
             $evt = if ($n.Name) { [string]$n.Name } else { '__mnu_' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
             $act = if ($n.Action) { [scriptblock]$n.Action } else { [scriptblock]::Create("Show-UICanvasPage '$(_Esc $n.Page)'") }
-            _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = $act; Async = [bool]$n.Async } | Out-Null
+            $null = _AddCanvasControl -Type 'Event' -Bound @{ Name = $evt; Action = $act; Async = [bool]$n.Async }
             $o.evt = $evt
         }
         $o

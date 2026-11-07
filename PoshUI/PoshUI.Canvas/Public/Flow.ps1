@@ -75,7 +75,7 @@ function Add-UICanvasWizardNav {
     $bk = $Back; $bkLabel = $BackLabel
     $nextLbl = if ($Next) { $NextLabel } else { 'Finish' }
 
-    Add-UICanvasLabel '' -Name "${wzName}_error" -Foreground '#F87171' -FontSize 12 -Visible $false | Out-Null
+    $null = Add-UICanvasLabel '' -Name "${wzName}_error" -Foreground '#F87171' -FontSize 12 -Visible $false
 
     $L = [System.Collections.Generic.List[string]]::new()
     $L.Add("Set-UICanvasProperty -Name '${wzName}_error' -Property Visible -Value `$false")

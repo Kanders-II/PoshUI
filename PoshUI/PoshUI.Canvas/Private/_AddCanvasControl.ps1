@@ -131,7 +131,14 @@ function script:_AddCanvasControl {
     # control that DIFFERS is reported. The comparison runs on a collision only, never on the common path.
     if ($name) {
         if ($null -ne $dupPage) {
-            if ($null -eq $dupOf -or (_Fingerprint $dupOf) -ne (_Fingerprint $ctrl)) {
+            # The first declaration's fingerprint is taken once and kept: a step window re-declared on 39 pages
+            # costs 40 fingerprints, not 78.
+            if ($null -eq $dupOf) { $differs = $true }
+            else {
+                if ($dupOf -isnot [string]) { $dupOf = _Fingerprint $dupOf; $ctx.NameCtrls[$name] = $dupOf }
+                $differs = $dupOf -cne (_Fingerprint $ctrl)
+            }
+            if ($differs) {
                 Write-Warning ("PoshUI: a control named '{0}' already exists on page '{1}'; this {2} on page '{3}' is a different control and replaces it at run time (Get/Set-UICanvasValue and actions reach only the last one). Give it another -Name." -f $name, $dupPage, $Type, $where)
             }
         } else { $ctx.NameCtrls[$name] = $ctrl }
@@ -144,14 +151,35 @@ function script:_AddCanvasControl {
 }
 
 # A control's content as one string, keys sorted at every level, for comparing two declarations of one name.
-# Off the hot path: called only when a name collides.
+# Called only when a name collides, but a re-declared window can hold hundreds of controls with dozens of values
+# each. A PowerShell function call costs more than the work done per value, so this is ONE function: an explicit
+# stack instead of recursion, a StringBuilder, and no pipelines. Closing brackets and key prefixes travel on the
+# stack as Tuple[string] markers (a control never holds a Tuple itself).
 function script:_Fingerprint($x) {
-    if ($null -eq $x) { return 'null' }
-    if ($x -is [string] -or $x -is [ValueType]) { return ([string]$x).Replace('|', '||') }
-    if ($x -is [scriptblock]) { return 'sb:' + $x.ToString() }
-    if ($x -is [System.Collections.IDictionary]) {
-        return '{' + ((@($x.Keys | ForEach-Object { [string]$_ } | Sort-Object) | ForEach-Object { $_ + '=' + (_Fingerprint $x[$_]) }) -join '|') + '}'
+    $sb = New-Object System.Text.StringBuilder 8192
+    $stack = New-Object 'System.Collections.Generic.Stack[object]'
+    $endDict = [Tuple]::Create('}'); $endList = [Tuple]::Create(']')
+    $stack.Push($x)
+    while ($stack.Count) {
+        $v = $stack.Pop()
+        if ($null -eq $v) { [void]$sb.Append('~|'); continue }
+        if ($v -is [Tuple[string]]) { [void]$sb.Append($v.Item1); continue }
+        if ($v -is [string] -or $v -is [ValueType]) { [void]$sb.Append('s:').Append(([string]$v).Replace('|', '||')).Append('|'); continue }
+        if ($v -is [scriptblock]) { [void]$sb.Append('b:').Append($v.ToString().Replace('|', '||')).Append('|'); continue }
+        if ($v -is [System.Collections.IDictionary]) {
+            $keys = [string[]]@($v.Keys)
+            [Array]::Sort($keys, [StringComparer]::Ordinal)
+            [void]$sb.Append('{'); $stack.Push($endDict)
+            for ($i = $keys.Length - 1; $i -ge 0; $i--) { $stack.Push($v[$keys[$i]]); $stack.Push([Tuple]::Create($keys[$i].Replace('|', '||') + '=')) }
+            continue
+        }
+        if ($v -is [System.Collections.IEnumerable]) {
+            $items = @($v)
+            [void]$sb.Append('['); $stack.Push($endList)
+            for ($i = $items.Length - 1; $i -ge 0; $i--) { $stack.Push($items[$i]) }
+            continue
+        }
+        [void]$sb.Append('o:').Append(([string]$v).Replace('|', '||')).Append('|')
     }
-    if ($x -is [System.Collections.IEnumerable]) { return '[' + ((@($x) | ForEach-Object { _Fingerprint $_ }) -join '|') + ']' }
-    return [string]$x
+    $sb.ToString()
 }
