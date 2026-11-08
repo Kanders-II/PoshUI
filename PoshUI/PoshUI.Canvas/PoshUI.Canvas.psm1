@@ -9,7 +9,7 @@ $script:ModuleRoot = $PSScriptRoot
 
 # The module and the engine move together: objects on the wire, the async lane and the trust policy live in
 # the 2.0 engine. Warn at import if the PoshUI.exe we'd launch is older than this minimum.
-$script:MinEngineVersion = [version]'2.0.0'
+$script:MinEngineVersion = [version]'2.1.0'
 try {
     $parentRoot = Split-Path $PSScriptRoot -Parent
     $engine = @(
@@ -21,7 +21,7 @@ try {
     if ($engine) {
         $fv = (Get-Item $engine).VersionInfo.FileVersion
         if ($fv -and ([version]$fv) -lt $script:MinEngineVersion) {
-            Write-Warning "PoshUI.Canvas needs engine >= $($script:MinEngineVersion) but found $fv at '$engine'. A 2.0 definition (objects instead of JSON strings, -Async, the in-process hand-off) will not work on it. Rebuild the Launcher or install the 2.0 release."
+            Write-Warning "PoshUI.Canvas needs engine >= $($script:MinEngineVersion) but found $fv at '$engine'. A 2.1 definition (-Backend, island slots, objects instead of JSON strings, -Async, the in-process hand-off) will not work on it. Rebuild the Launcher or install the 2.1 release."
         }
         # The engine runs every action with the script's own rights: say once when it is not the signed build.
         # A development build is never signed; set POSHUI_SKIP_SIGCHECK=1 to silence this while building it.

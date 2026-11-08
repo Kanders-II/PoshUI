@@ -3,6 +3,21 @@
 PoshUI 2.0 is one module, PoshUI.Canvas, and one engine, PoshUI.exe. This guide covers moving from 1.5.3 to
 2.0. The older move from PoshWizard 1.x to PoshUI is at the end, kept for scripts that still carry it.
 
+## 2.0 to 2.1
+
+Nothing is renamed or removed: a 2.0 script runs unchanged. Update the module and the engine together - the 2.1
+module warns at import when the engine it finds is older than 2.1, and a definition that uses `-Backend` or
+island `-Slots` does nothing on a 2.0 engine. An app built with `New-PoshUIApp` needs its exe rebuilt from the 2.1
+engine (`New-PoshUIApp` again), since the app's exe is the engine.
+
+What you may want to change:
+
+| In 2.0 you | In 2.1 you can |
+|---|---|
+| Pasted a prelude (paths, a dot-source of your library) into every generated action | `New-PoshUICanvas -Backend .\Ops.ps1`: your functions are in every action runspace, async jobs included |
+| Typed control names and property names from memory | Press Tab: the module completes them from your script, in VS Code or a console |
+| Kept Canvas controls out of a XAML layout | Put them in it with `Add-UICanvasXaml -Slots`, and bind its parts with `-Bind` |
+
 ## 1.5.3 to 2.0
 
 ### What changed

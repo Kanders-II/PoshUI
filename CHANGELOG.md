@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-08
+
 ### Added
 - **Backend files in every action.** `New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own
   functions into the action runspace (before the first action), each `-Async` job and an `-Engine` workflow, so

@@ -4,6 +4,8 @@ All notable changes to the PoshUI project are documented here.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-08
+
 ### Added
 - **Backend files in every action.** `New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own
   functions into the action runspace (before the first action), each `-Async` job and an `-Engine` workflow, so
