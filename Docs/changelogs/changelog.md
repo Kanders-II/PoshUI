@@ -4,51 +4,7 @@ All notable changes to the PoshUI project are documented here.
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-11-08
-
-### Added
-- **Backend files in every action.** `New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own
-  functions into the action runspace (before the first action), each `-Async` job and an `-Engine` workflow, so
-  actions call them directly instead of baking paths and dot-sources into generated code. Relative paths resolve
-  against the calling script; a file that fails to load is logged and toasted once, and the others still load;
-  strict trust keeps the files inside the app folder.
-- **Editing in VS Code.** Tab completion for the runtime cmdlets, in VS Code or any PowerShell host: control names,
-  settable properties, state keys, pages, windows, async job names, toast severities and easings, taken from the
-  script being edited (inside action blocks too) without running it. `Install-PoshUIVSCode` writes PoshUI snippets
-  and a PowerShell-extension recommendation into a project's `.vscode` folder.
-- **Canvas controls inside XAML islands.** `Add-UICanvasXaml -Slots @{ name = { Add-UICanvas* ... } }` fills a
-  named `ContentControl`, `Border` or `Panel` in the markup with controls the engine builds, so `-Action`, `-Async`,
-  `-Bind`, validation and toasts work inside a layout written in XAML.
-- **Island parts bound to state.** `Add-UICanvasXaml -Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive
-  state like `-Bind` on a control: two-way for inputs, a `{key}` template for text.
-- **Designer:** importing a `.xaml` file from a WPF project unwraps a `Window`/`Page`/`UserControl` root, removes
-  `x:Class`, and turns each event handler attribute into an `-Actions` stub; empty named hosts become slots you
-  drop controls into in the tree, and the preview traces slot controls to their lines.
-
-### Changed
-- **One island rule set.** Strict trust, the designer's XAML import and design packs now check markup with the
-  same scanner (`TrustPolicy.ScanIslandMarkup`), which reads the XML and so also refuses `XmlDataProvider`,
-  `WebBrowser`, `Frame`, `x:Class`, a renamed `x:` prefix, a `ResourceDictionary` with a `Source`, a DTD and a
-  processing instruction. The designer notes on import when strict trust would refuse an island.
-- **The duplicate-name warning reports only a different control.** Declaring the same control again under its
-  name (a step window on every page that runs its workflow) is no longer reported; a second control that differs
-  is, and the warning now says so.
-- **No runtime-cmdlet warnings while a page is built.** A `-Refresh` hook (or any `-Label`/`-Value`/`-Choices`
-  scriptblock) runs once at build time for its first value; the runtime cmdlets it calls no longer warn then. Called
-  directly outside the app, they still do.
-- **Each authoring report is logged once per run.** An unused property, an island's strict-trust note and the
-  engine signature line were repeated on every page build (dozens of times in one session); each now appears once.
-- **A label honours `TextWrapping`.** Labels still wrap by default; `-Properties @{ TextWrapping = 'NoWrap' }`
-  turns it off.
-
-### Fixed
-- **A password field shows its placeholder.** `Add-UICanvasPassword -Placeholder` always sent the hint, but the
-  field never drew it. It now shows while the field is empty, in the masked and the revealed view.
-- **Strict trust accepts the WindowChrome mapping.** `xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"`
-  for `shell:WindowChrome.IsHitTestVisibleInChrome` - the pattern the guide gives for buttons in a chromeless
-  toolbar - is allowed; any other type from that namespace, and any other mapping, is still refused.
-
-## [2.0.0] - 2026-11-07
+## [2.0.0] - 2026-11-08
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
 compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
@@ -70,7 +26,7 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   a warning instead of the old "nested values do not round-trip" warning. `-Items`, `-Nodes`, `-Datasets`,
   toolbar `-Links`/`-Actions`, footer `-Links`, menu `-Items`, `New-UICanvasState`, `New-UICanvasWindow -Content`
   and `-Engine` workflow steps travel as objects; the engine still reads the 1.5 `*Json` string keys in 2.0 (they
-  go in 2.1). A 1.5.3 definition still loads: unknown keys are ignored.
+  go in a later release). A 1.5.3 definition still loads: unknown keys are ignored.
 - **DataGrid rows are projected** to the `-Columns` (or the first row's properties) as scalars before they leave
   the script, so a `Get-Process` or `Import-Csv` row no longer drags its object graph into the definition.
 - **App mode hands the definition over in-process.** A script running inside its own app (`New-PoshUIApp`) gives
@@ -81,6 +37,20 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
 - `Add-UICanvasScriptCard` is built on `-Async` (below) instead of wrapping its script in `Start-UICanvasAsync`.
 - The engine assembly's description no longer calls itself the legacy version; version 2.0.0.0. The module
   requires engine 2.0.0.
+- **One island rule set.** Strict trust, the designer's XAML import and design packs now check markup with the
+  same scanner (`TrustPolicy.ScanIslandMarkup`), which reads the XML and so also refuses `XmlDataProvider`,
+  `WebBrowser`, `Frame`, `x:Class`, a renamed `x:` prefix, a `ResourceDictionary` with a `Source`, a DTD and a
+  processing instruction. The designer notes on import when strict trust would refuse an island.
+- **The duplicate-name warning reports only a different control.** Declaring the same control again under its
+  name (a step window on every page that runs its workflow) is no longer reported; a second control that differs
+  is, and the warning now says so.
+- **No runtime-cmdlet warnings while a page is built.** A `-Refresh` hook (or any `-Label`/`-Value`/`-Choices`
+  scriptblock) runs once at build time for its first value; the runtime cmdlets it calls no longer warn then. Called
+  directly outside the app, they still do.
+- **Each authoring report is logged once per run.** An unused property, an island's strict-trust note and the
+  engine signature line were repeated on every page build (dozens of times in one session); each now appears once.
+- **A label honours `TextWrapping`.** Labels still wrap by default; `-Properties @{ TextWrapping = 'NoWrap' }`
+  turns it off.
 
 ### Added
 - **The async lane, as a contract.** `-Async` on `Add-UICanvasButton`, `Add-UICanvasShortcut`,
@@ -103,6 +73,30 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   Enforce refuses to start unsigned).
 - A test harness for the engine itself (`Tests\Test-CanvasEngine.ps1`, the `EngineTests` gate task) and a window
   smoke test of the async lane (`Tests\Test-CanvasAsync.ps1`, the `AsyncSmoke` task).
+- **Backend files in every action.** `New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own
+  functions into the action runspace (before the first action), each `-Async` job and an `-Engine` workflow, so
+  actions call them directly instead of baking paths and dot-sources into generated code. Relative paths resolve
+  against the calling script; a file that fails to load is logged and toasted once, and the others still load;
+  strict trust keeps the files inside the app folder.
+- **Editing in VS Code.** Tab completion for the runtime cmdlets, in VS Code or any PowerShell host: control names,
+  settable properties, state keys, pages, windows, async job names, toast severities and easings, taken from the
+  script being edited (inside action blocks too) without running it. `Install-PoshUIVSCode` writes PoshUI snippets
+  and a PowerShell-extension recommendation into a project's `.vscode` folder.
+- **Canvas controls inside XAML islands.** `Add-UICanvasXaml -Slots @{ name = { Add-UICanvas* ... } }` fills a
+  named `ContentControl`, `Border` or `Panel` in the markup with controls the engine builds, so `-Action`, `-Async`,
+  `-Bind`, validation and toasts work inside a layout written in XAML.
+- **Island parts bound to state.** `Add-UICanvasXaml -Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive
+  state like `-Bind` on a control: two-way for inputs, a `{key}` template for text.
+- **Designer:** importing a `.xaml` file from a WPF project unwraps a `Window`/`Page`/`UserControl` root, removes
+  `x:Class`, and turns each event handler attribute into an `-Actions` stub; empty named hosts become slots you
+  drop controls into in the tree, and the preview traces slot controls to their lines.
+
+### Fixed
+- **A password field shows its placeholder.** `Add-UICanvasPassword -Placeholder` always sent the hint, but the
+  field never drew it. It now shows while the field is empty, in the masked and the revealed view.
+- **Strict trust accepts the WindowChrome mapping.** `xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"`
+  for `shell:WindowChrome.IsHitTestVisibleInChrome` - the pattern the guide gives for buttons in a chromeless
+  toolbar - is allowed; any other type from that namespace, and any other mapping, is still refused.
 
 ### Security
 - The definition file the module writes to `%TEMP%\PoshUI` has a random name and an ACL naming the current user
@@ -117,7 +111,7 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
 ### Later
 - Run-time add and remove of controls, and an engine install with a version pin, are the next model-level
   pieces; they come on the cleaned engine, not in 2.0.
-- The `*Json` string keys the engine still reads for 1.5 definitions go in 2.1.
+- The `*Json` string keys the engine still reads for 1.5 definitions go in a later release.
 
 ## [1.5.3] - 2026-11-06
 

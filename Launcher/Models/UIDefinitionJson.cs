@@ -33,7 +33,7 @@ namespace Launcher.Models
         [DataMember(Name = "Steps")]
         public List<UIStepJson> Steps { get; set; } = new List<UIStepJson>();
 
-        /// <summary>New-PoshUICanvas -Backend (2.1): full paths of .ps1/.psm1/.psd1 files loaded into every runspace an
+        /// <summary>New-PoshUICanvas -Backend (2.0): full paths of .ps1/.psm1/.psd1 files loaded into every runspace an
         /// action runs in.</summary>
         [DataMember(Name = "Backend")]
         public List<string> Backend { get; set; } = new List<string>();

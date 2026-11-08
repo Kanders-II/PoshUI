@@ -286,12 +286,12 @@ Add-UICanvasXaml -Markup '<StackPanel><Button x:Name="go" Content="Run"/><TextBl
     -Actions @{ go = { Set-UICanvasValue -Name out -Value 'ran' } }
 ```
 
-**Slots** *(2.1)*: `-Slots @{ name = { Add-UICanvas* ... } }` fills a named element of the markup with Canvas
+**Slots** *(2.0)*: `-Slots @{ name = { Add-UICanvas* ... } }` fills a named element of the markup with Canvas
 controls, built by the engine — so `-Action`, `-Async`, `-Bind`, validation and toasts work inside a layout written
 in XAML. A `ContentControl` or `Border` takes one control (several are stacked); a `Panel` takes them all. A slot
 control's `-X`/`-Y` mean nothing there.
 
-**Part binding** *(2.1)*: `-Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive state exactly as `-Bind` does
+**Part binding** *(2.0)*: `-Bind @{ part = 'key' }` ties an `x:Name`'d part to reactive state exactly as `-Bind` does
 for a control: two-way for an input (`TextBox`, `ComboBox`, `CheckBox`, `Slider`, `DatePicker`, ...), a
 `'text {key}'` template for a `TextBlock`.
 

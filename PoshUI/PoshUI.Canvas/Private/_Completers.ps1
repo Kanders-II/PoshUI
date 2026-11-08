@@ -1,4 +1,4 @@
-# Tab completion for the runtime cmdlets (2.1), in any host that asks PowerShell for completions: the console, VS Code's
+# Tab completion for the runtime cmdlets (2.0), in any host that asks PowerShell for completions: the console, VS Code's
 # PowerShell extension, the ISE. The values come from the script being edited - the whole file when the editor passes
 # it (VS Code does), the current line in a console - so `Set-UICanvasProperty <Tab>` offers the controls this script
 # names, `Set-UICanvasState <Tab>` its state keys, `Show-UICanvasPage <Tab>` its pages. Fixed lists (the properties the

@@ -2544,7 +2544,7 @@ namespace Launcher.Controls
             if (root == null)
                 return new TextBlock { Text = "[Xaml: root is not a FrameworkElement]", Foreground = Brush("#F87171") };
 
-            // -Bind (2.1): part name -> state key. The part's own definition carries the key, so the bridge binds it
+            // -Bind (2.0): part name -> state key. The part's own definition carries the key, so the bridge binds it
             // exactly like a Canvas control's -Bind (two-way for inputs, a {key} template for text).
             var binds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var bindMap = Dict(c, "Binds");
@@ -2562,7 +2562,7 @@ namespace Launcher.Controls
         /// <summary>Walks a parsed XAML logical tree (INCLUDING the root) and registers every x:Name'd element
         /// with the bridge — the named control is often the markup root, so it must be registered too.</summary>
         /// <summary>
-        /// -Slots (2.1): a named element in the markup that receives Canvas controls. Each slot's controls are built by
+        /// -Slots (2.0): a named element in the markup that receives Canvas controls. Each slot's controls are built by
         /// this factory - so -Action, -Async, -OnChange, -Bind, -Refresh and validation all work - and become children
         /// of the island, so the bridge registers them with the rest of the page. A ContentControl or Decorator takes one
         /// control (several are stacked vertically); a Panel takes them all. Parts were registered before the slots are
@@ -2712,7 +2712,7 @@ namespace Launcher.Controls
             grid.Children.Add(tb);
             grid.Children.Add(reveal);
 
-            // -Placeholder: the hint the cmdlet always sent and the field never showed (before 2.1). Shown while
+            // -Placeholder: the hint the cmdlet always sent and the field never showed (before 2.0). Shown while
             // the field is empty, in either view (masked or revealed), and never hit-testable.
             string placeholder = PStr(c, "Placeholder");
             if (!string.IsNullOrEmpty(placeholder))
@@ -3118,7 +3118,7 @@ namespace Launcher.Controls
                 "DatasetsJson", "ItemsJson", "LinksJson", "NodesJson", "StepsJson",
                 // the same data as objects (2.0): read by the Items/Dict accessors, the bridge or the module
                 "Items", "Nodes", "Datasets", "Links", "Actions", "Content", "State", "Steps",
-                "Slots", "Binds",   // an island's slot controls and part bindings (2.1), read by BuildXaml
+                "Slots", "Binds",   // an island's slot controls and part bindings (2.0), read by BuildXaml
                 "Bind", "BindItems", "Key", "AutoStart", "LockNavigation", "Modal", "Topmost",
                 "Resizable", "NoScroll", "Position", "HideTitleBar", "TitleBarColor", "TitleBarText",
 

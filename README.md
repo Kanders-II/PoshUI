@@ -46,18 +46,7 @@ approval, waits (it would survive closing the app), and picks up again from the 
 live. The scripts inside are stand-ins; the structure is what you take away.
 → [Structuring an App: Building Launchpad](Docs/agent/17-structuring-an-app.md)
 
-## 🆕 What's new in 2.1
-
-- **Your backend in every action.** `New-PoshUICanvas -Backend .\Ops.ps1` loads your own functions into every
-  runspace an action runs in, background jobs included - actions stay a few lines and call your functions by name.
-- **Made for VS Code.** Tab completion knows your script: control names, properties, state keys and pages, inside
-  action blocks too. `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs.
-- **Canvas controls inside XAML islands.** `-Slots` drops Canvas controls into named spots of a XAML layout, and
-  `-Bind` ties an island's parts to state.
-- Quieter authoring: one warning where there used to be dozens, and a duplicate name is reported only when the
-  second control really differs.
-
-## What's new in 2.0
+## 🆕 What's new in 2.0
 
 - **One module, one engine.** PoshUI.Canvas is PoshUI. The three modules that rendered through compiled views
   (Wizard, Dashboard, Workflow) left with 2.0, and the engine that carried both worlds is half the size it was.
@@ -73,6 +62,14 @@ live. The scripts inside are stand-ins; the structure is what you take away.
 - **Security you can point at.** User-only temp files, escaped generated code, a signature check on the engine,
   and an opt-in strict trust that refuses island markup that can reach code.
   → [Security / trust model](Docs/Canvas-Reference.md#security--trust-model)
+- **Your backend in every action.** `New-PoshUICanvas -Backend .\Ops.ps1` loads your own functions into every
+  runspace an action runs in, background jobs included - actions stay a few lines and call your functions by name.
+- **Made for VS Code.** Tab completion knows your script: control names, properties, state keys and pages, inside
+  action blocks too. `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs.
+- **Canvas controls inside XAML islands.** `-Slots` drops Canvas controls into named spots of a XAML layout, and
+  `-Bind` ties an island's parts to state.
+- Quieter authoring: one warning where there used to be dozens, and a duplicate name is reported only when the
+  second control really differs.
 - Full notes: [CHANGELOG](CHANGELOG.md) · [download](https://github.com/Kanders-II/PoshUI/releases)
 
 ---
@@ -187,8 +184,8 @@ $result.ServerName
 - **Reactive State** - `New-UICanvasState`, `-Bind`, `Watch-UICanvasState`
 - **Animation & Motion** - `Set-UICanvasAnimate`, transitions, splash pages
 - **Raw XAML Escape Hatch** - Splice any WPF control in, name it, and hand it an `-Actions` scriptblock
-- **Your Backend in Every Action** - `New-PoshUICanvas -Backend .\Ops.ps1` loads your functions into every runspace an action runs in, background jobs included *(v2.1)*
-- **Made for VS Code** - Tab completion of your controls, properties, state keys and pages in any PowerShell editor; `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs *(v2.1)*
+- **Your Backend in Every Action** - `New-PoshUICanvas -Backend .\Ops.ps1` loads your functions into every runspace an action runs in, background jobs included *(v2.0)*
+- **Made for VS Code** - Tab completion of your controls, properties, state keys and pages in any PowerShell editor; `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs *(v2.0)*
 - **Authoring Diagnostics** - Unread properties, duplicate names and controls that fail to build are reported by name, never dropped in silence
 - **Security Hardened** - User-only temp files, escaped generated code, DPAPI-protected secrets, a signature check on the engine, and an opt-in strict trust for island markup *(v2.0)*
 - **CMTrace Logging** - Enterprise-ready audit trails

@@ -12,7 +12,7 @@ using Launcher.Services;
 namespace Launcher.Controls
 {
     /// <summary>
-    /// New-PoshUICanvas -Backend (2.1): the app's own functions, loaded into every runspace an action runs in, so an
+    /// New-PoshUICanvas -Backend (2.0): the app's own functions, loaded into every runspace an action runs in, so an
     /// action calls them like any command instead of baking paths and dot-sources into generated code.
     ///
     ///   * The action runspace loads them once, as the first thing through the gate: an action, a -Refresh tick or a

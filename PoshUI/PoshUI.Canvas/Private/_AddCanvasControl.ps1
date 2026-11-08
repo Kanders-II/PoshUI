@@ -45,7 +45,7 @@ function script:_AddCanvasControl {
         }
     }
     # A -Refresh hook's body runs once here for its first value, outside the app: the runtime cmdlets it calls are
-    # stubs that would warn on every hook (2.1: they stay quiet while $script:_AuthorEval is set).
+    # stubs that would warn on every hook (2.0: they stay quiet while $script:_AuthorEval is set).
     if ($hasValue) { $value = $Bound['Value']; if ($value -is [scriptblock]) { $script:_AuthorEval = $true; try { $value = & $value } finally { $script:_AuthorEval = $false } } }
     if ($Bound.ContainsKey('Choices')) { $choices = $Bound['Choices']; if ($choices -is [scriptblock]) { $script:_AuthorEval = $true; try { $choices = & $choices } finally { $script:_AuthorEval = $false } }; $choices = [string[]]$choices }
 

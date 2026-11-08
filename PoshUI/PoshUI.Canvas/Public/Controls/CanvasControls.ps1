@@ -490,11 +490,11 @@ function Add-UICanvasXaml {
     param([string]$Name, [string]$Markup, [string]$Path,
         # Name -> scriptblock for x:Name'd controls INSIDE the markup (e.g. a <Button x:Name='go'/>).
         [hashtable]$Actions,
-        # Slot name -> scriptblock of Add-UICanvas* calls (2.1). The markup names the slot on a ContentControl, a
+        # Slot name -> scriptblock of Add-UICanvas* calls (2.0). The markup names the slot on a ContentControl, a
         # Border or a Panel (<ContentControl x:Name='body'/>); the controls are built by the engine, so -Action,
         # -Async, -Bind and validation work inside the XAML layout.
         [hashtable]$Slots,
-        # Part name -> state key (2.1): ties an x:Name'd part to reactive state the way -Bind does for a control
+        # Part name -> state key (2.0): ties an x:Name'd part to reactive state the way -Bind does for a control
         # (two-way for inputs; a 'text {key}' template for a TextBlock).
         [hashtable]$Bind,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
