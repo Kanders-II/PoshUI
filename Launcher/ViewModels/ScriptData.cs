@@ -10,5 +10,7 @@ namespace Launcher.ViewModels
         public List<WizardStep> WizardSteps { get; set; } = new List<WizardStep>();
         public WizardBranding Branding { get; set; }
         public string SidebarHeaderIconOrientation { get; set; }
+        /// <summary>New-PoshUICanvas -Backend: files the bridge loads into every action runspace.</summary>
+        public List<string> Backend { get; set; } = new List<string>();
     }
 }

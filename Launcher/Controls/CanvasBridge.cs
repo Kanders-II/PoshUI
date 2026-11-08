@@ -300,7 +300,7 @@ $InformationPreference = 'Continue'
                     setCanvasValue: (name, value) => SetValue(name, value),
                     stateFilePath: string.IsNullOrEmpty(stateFile) ? null : stateFile,
                     runspaceVariables: seed,
-                    runspacePreamble: Bootstrap);
+                    runspacePreamble: Bootstrap + "\n" + BackendPreamble);
                 // Called on the UI thread: ExecuteAsync yields at its awaits (Task.Run per step), so the window
                 // stays responsive and the mirror + step SetValue calls land live — no gate, no freeze.
                 var ignore = exec.ExecuteAsync(System.Threading.CancellationToken.None);

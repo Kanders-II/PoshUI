@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Backend files in every action.** `New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own
+  functions into the action runspace (before the first action), each `-Async` job and an `-Engine` workflow, so
+  actions call them directly instead of baking paths and dot-sources into generated code. Relative paths resolve
+  against the calling script; a file that fails to load is logged and toasted once, and the others still load;
+  strict trust keeps the files inside the app folder.
 - **Editing in VS Code.** Tab completion for the runtime cmdlets, in VS Code or any PowerShell host: control names,
   settable properties, state keys, pages, windows, async job names, toast severities and easings, taken from the
   script being edited (inside action blocks too) without running it. `Install-PoshUIVSCode` writes PoshUI snippets

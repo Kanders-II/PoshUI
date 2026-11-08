@@ -16,6 +16,29 @@
       "Show-PoshUICanvas | Out-Null"
     ]
   },
+  "PoshUI app with backend": {
+    "scope": "powershell",
+    "prefix": "poshui-backend",
+    "description": "A PoshUI app whose actions call functions from a backend file (New-PoshUICanvas -Backend).",
+    "body": [
+      "#Requires -Version 5.1",
+      "Import-Module PoshUI.Canvas",
+      "",
+      "# ${2:Ops.ps1} (beside this script) holds the functions: plain PowerShell, no UI calls. Every action can call them.",
+      "New-PoshUICanvas -Title '${1:My app}' -Theme Dark -Width 1100 -Height 750 -Backend '${2:Ops.ps1}'",
+      "",
+      "Add-UICanvasPage -Title 'Main' -Layout VStack -Spacing 12 -Padding '24'",
+      "Add-UICanvasTextBox -Name ${3:txtInput} -Placeholder 'Input'",
+      "Add-UICanvasButton 'Run' -Name btnRun -Async -Action {",
+      "    \\$result = ${4:Invoke-MyOperation} -InputObject (Get-UICanvasValue ${3:txtInput})   # defined in ${2:Ops.ps1}",
+      "    Set-UICanvasProperty lblResult 'Text' \"\\$result\"",
+      "}",
+      "Add-UICanvasLabel '' -Name lblResult",
+      "$0",
+      "",
+      "Show-PoshUICanvas | Out-Null"
+    ]
+  },
   "PoshUI page": {
     "scope": "powershell",
     "prefix": "poshui-page",
@@ -36,7 +59,7 @@
       "Add-UICanvasButton '${3:Run}' -Name ${4:btnRun} -Action {",
       "    \\$value = Get-UICanvasValue -Name ${1:txtInput}",
       "    if (-not \\$value) { Show-UICanvasToast 'Enter a value first.' -Severity warning; return }",
-      "    \\$result = ${5:Invoke-MyOperation} -InputObject \\$value       # the backend: plain PowerShell, no UI calls",
+      "    \\$result = ${5:Invoke-MyOperation} -InputObject \\$value       # a backend function (New-PoshUICanvas -Backend)",
       "    Set-UICanvasProperty ${6:lblResult} 'Text' \"\\$result\"",
       "}",
       "Add-UICanvasLabel '' -Name ${6:lblResult}",

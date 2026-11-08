@@ -81,7 +81,7 @@ namespace Launcher.Controls
                     using (var ps = PowerShell.Create())
                     {
                         ps.Runspace = rs;
-                        ps.AddScript(Bootstrap + "\n" + script);
+                        ps.AddScript(Bootstrap + "\n" + BackendPreamble + "\n" + script);
                         job.Pipeline = ps;
                         ps.Streams.Error.DataAdded += (s, e) =>
                         {

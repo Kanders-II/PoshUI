@@ -365,6 +365,9 @@ namespace Launcher.ViewModels
                     try { if (System.Windows.Application.Current.MainWindow != null) System.Windows.Application.Current.MainWindow.Close(); }
                     catch { }
                 };
+                // New-PoshUICanvas -Backend: loaded before the first page is built, so the first action finds it.
+                if (_parsedData != null && _parsedData.Backend != null && _parsedData.Backend.Count > 0)
+                    _canvasBridge.LoadBackend(_parsedData.Backend);
             }
             return _canvasBridge;
         }

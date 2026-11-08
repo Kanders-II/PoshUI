@@ -10,6 +10,10 @@ on the engine's in-process runspace, serialized, full-privilege; UI changes mars
 - Inside, you read/update controls by `-Name`, mutate shared state, navigate, show toasts/dialogs/flyouts, run
   background work, etc.
 - Actions can be long-running; prefer `Start-UICanvasAsync` for heavy work so the UI stays responsive.
+- Keep actions short: put the work in functions in a backend file and name it with `New-PoshUICanvas -Backend
+  .\Ops.ps1`. The engine loads it into every runspace an action runs in (the action runspace, each `-Async` job,
+  an `-Engine` workflow), so an action calls `Get-DiskReport` directly. Do not dot-source files or bake paths into
+  generated action code for this; that is what `-Backend` replaces.
 
 ## Read & write control values
 ```powershell
@@ -92,7 +96,8 @@ Stop-UICanvasAsync scan           # cooperative; returns at once
 
 **The contract** (what a job can and cannot do):
 - The block travels as **text** to a fresh STA runspace. It sees none of the gate runspace's variables, no
-  closures, no `$using:`. Bake values in with `[scriptblock]::Create("... '$value' ...")` or read them inside the
+  closures, no `$using:`. It does have the runtime cmdlets and the `-Backend` functions. Bake values in with
+  `[scriptblock]::Create("... '$value' ...")` or read them inside the
   job with `Get-UICanvasState` / `Get-UICanvasValue`.
 - Results come back **only** through `Set-UICanvasState`, `Set-UICanvasValue` and `Set-UICanvasProperty` (and the
   toasts/dialogs). Nothing the job returns is read.

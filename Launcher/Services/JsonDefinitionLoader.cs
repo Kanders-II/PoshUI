@@ -40,6 +40,7 @@ namespace Launcher.Services
             scriptData.Branding = branding; // Store branding in ScriptData for later access
             scriptData.SidebarHeaderIconOrientation = branding != null ? branding.SidebarHeaderIconOrientation : "Left";
             scriptData.WizardSteps = MapSteps(definition);
+            if (definition.Backend != null) scriptData.Backend = definition.Backend.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
 
             return scriptData;
         }

@@ -66,6 +66,28 @@ Run **in-app** via injected cmdlets (the engine hosts a STA runspace):
 The triggering button is **disabled while its action runs** (busy state). On window close the runtime
 **disposes** (timers stopped, runspace released).
 
+### Your own functions: `-Backend`
+`New-PoshUICanvas -Backend .\Ops.ps1[, .\More.psm1]` loads the app's own functions into **every runspace an action
+runs in**: the action runspace (actions, `-OnChange`, `-Refresh`, `Watch-UICanvasState`), each `-Async` job and an
+`-Engine` workflow. Actions then stay short and call the backend like any command:
+```powershell
+New-PoshUICanvas -Title 'Disk check' -Backend .\Ops.ps1
+Add-UICanvasTextBox -Name txtHost
+Add-UICanvasButton 'Check' -Async -Action {
+    $report = Get-DiskReport -ComputerName (Get-UICanvasValue txtHost)   # defined in Ops.ps1
+    Set-UICanvasProperty lblOut 'Text' "$(@($report).Count) disks"
+}
+Add-UICanvasLabel '' -Name lblOut
+```
+- A relative path is resolved against the calling script's folder; a missing file, or one that is not `.ps1`,
+  `.psm1` or `.psd1`, stops `New-PoshUICanvas` with the path it looked for.
+- A `.ps1` is dot-sourced (its `$PSScriptRoot` is its own folder), a module imported. The load runs once per
+  runspace, before the first action: keep the file to definitions and put work in functions.
+- A file that fails to load is logged and shown once as a toast; the actions run without it. Under strict trust the
+  files must be in the app folder.
+- The backend is plain PowerShell with no UI calls in it, so it can be tested with Pester and used from a console
+  or a scheduled task as well.
+
 ## Flow modes (Wizard / Workflow)
 Canvas can operate as a **wizard** (validated paging) or a **workflow** (sequential execution engine) — built
 on the primitives above, multi-page, with value persistence.
@@ -407,7 +429,8 @@ its action on the gesture anywhere in the window.
 - `Get-UICanvasAsync` — the running jobs (Name, Label, Started, Seconds, Stopping); `Stop-UICanvasAsync <name>` —
   cooperative stop, returns at once.
 
-The contract: the block travels as **text** to a fresh runspace (no gate variables, no closures, no `$using:`);
+The contract: the block travels as **text** to a fresh runspace (no gate variables, no closures, no `$using:`;
+the runtime cmdlets and the `-Backend` functions are there);
 results come back only through `Set-UICanvasState` / `Set-UICanvasValue` / `Set-UICanvasProperty`; one job per
 name; every error is logged under the job's name and the first is toasted; stop is cooperative and closing the
 window stops every job. Use it for any action that takes more than a moment.
@@ -434,7 +457,7 @@ colouring, IntelliSense, PSScriptAnalyzer and the debugger.
   Completion reads the script's syntax tree and runs nothing. Names built at run time (`"${prefix}_grid"`) are not
   known to it.
 - **Snippets.** `Install-PoshUIVSCode -Path <project>` writes `.vscode\poshui.code-snippets` and recommends the
-  PowerShell extension in `.vscode\extensions.json`. Type `poshui-` in a `.ps1`: `poshui-app`, `poshui-page`,
+  PowerShell extension in `.vscode\extensions.json`. Type `poshui-` in a `.ps1`: `poshui-app`, `poshui-backend`, `poshui-page`,
   `poshui-action`, `poshui-async`, `poshui-confirm`, `poshui-refresh`, `poshui-state`, `poshui-set`, `poshui-toast`,
   `poshui-baked`. An existing snippets file that you changed is kept unless `-Force`.
 - **Portable.** VS Code's portable mode (the zip plus a `data` folder) and an offline `.vsix` of the PowerShell
