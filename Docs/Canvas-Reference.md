@@ -417,6 +417,29 @@ window stops every job. Use it for any action that takes more than a moment.
 - `Show-UICanvasDialog -Message [-Title] [-Prompt -DefaultValue] [-OkLabel] [-CancelLabel]` — modal; returns the
   entered text (`-Prompt` + OK), `$true` (confirm + OK), or `$null` (Cancel).
 
+## Editing in VS Code
+Write actions and the backend in VS Code with the PowerShell extension (`ms-vscode.powershell`); it brings syntax
+colouring, IntelliSense, PSScriptAnalyzer and the debugger.
+- **Completion comes with the module.** Wherever `PoshUI.Canvas` is imported (put `Import-Module PoshUI.Canvas` at the
+  top of the script), Tab completes values from the script being edited, inside action blocks too:
+  - `-Name` of `Set-UICanvasProperty` / `Set-UICanvasValue` / `Get-UICanvasValue` / `Set-UICanvasAnimate` and
+    `Show-UICanvasFlyout -Target`: every control the script names;
+  - `-Property`: the properties the engine sets by name (`Text`, `Visible`, `Enabled`, `Background`, ...); for
+    `Set-UICanvasAnimate`, the animatable ones;
+  - `Get-` / `Set-UICanvasState`, `Watch-UICanvasState`: keys from `New-UICanvasState`, `Set-UICanvasState`, `-Bind`
+    and `-BindItems`;
+  - `Show-UICanvasPage`: page titles; `Show-UICanvasWindow`: windows; `Stop-UICanvasAsync`: job names;
+    `-Severity` and `-Easing`: their values.
+
+  Completion reads the script's syntax tree and runs nothing. Names built at run time (`"${prefix}_grid"`) are not
+  known to it.
+- **Snippets.** `Install-PoshUIVSCode -Path <project>` writes `.vscode\poshui.code-snippets` and recommends the
+  PowerShell extension in `.vscode\extensions.json`. Type `poshui-` in a `.ps1`: `poshui-app`, `poshui-page`,
+  `poshui-action`, `poshui-async`, `poshui-confirm`, `poshui-refresh`, `poshui-state`, `poshui-set`, `poshui-toast`,
+  `poshui-baked`. An existing snippets file that you changed is kept unless `-Force`.
+- **Portable.** VS Code's portable mode (the zip plus a `data` folder) and an offline `.vsix` of the PowerShell
+  extension work on a machine with no internet access.
+
 ## Diagnostics
 Would-be-silent failures (unknown control name, unsettable property, async errors) are logged to the engine log as
 `[diag] …`. Set `POSHUI_CANVAS_DIAG=1` to also **toast** them while developing. The smoke harness

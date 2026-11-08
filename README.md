@@ -176,6 +176,7 @@ $result.ServerName
 - **Reactive State** - `New-UICanvasState`, `-Bind`, `Watch-UICanvasState`
 - **Animation & Motion** - `Set-UICanvasAnimate`, transitions, splash pages
 - **Raw XAML Escape Hatch** - Splice any WPF control in, name it, and hand it an `-Actions` scriptblock
+- **Made for VS Code** - Tab completion of your controls, properties, state keys and pages in any PowerShell editor; `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs *(v2.1)*
 - **Authoring Diagnostics** - Unread properties, duplicate names and controls that fail to build are reported by name, never dropped in silence
 - **Security Hardened** - User-only temp files, escaped generated code, DPAPI-protected secrets, a signature check on the engine, and an opt-in strict trust for island markup *(v2.0)*
 - **CMTrace Logging** - Enterprise-ready audit trails

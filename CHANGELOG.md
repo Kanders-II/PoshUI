@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Editing in VS Code.** Tab completion for the runtime cmdlets, in VS Code or any PowerShell host: control names,
+  settable properties, state keys, pages, windows, async job names, toast severities and easings, taken from the
+  script being edited (inside action blocks too) without running it. `Install-PoshUIVSCode` writes PoshUI snippets
+  and a PowerShell-extension recommendation into a project's `.vscode` folder.
 - **Canvas controls inside XAML islands.** `Add-UICanvasXaml -Slots @{ name = { Add-UICanvas* ... } }` fills a
   named `ContentControl`, `Border` or `Panel` in the markup with controls the engine builds, so `-Action`, `-Async`,
   `-Bind`, validation and toasts work inside a layout written in XAML.

@@ -1,0 +1,123 @@
+{
+  "PoshUI app": {
+    "scope": "powershell",
+    "prefix": "poshui-app",
+    "description": "A PoshUI Canvas script: window, theme, one page, show.",
+    "body": [
+      "#Requires -Version 5.1",
+      "Import-Module PoshUI.Canvas",
+      "",
+      "New-PoshUICanvas -Title '${1:My app}' -Theme ${2:Dark} -Width 1100 -Height 750",
+      "",
+      "Add-UICanvasPage -Title '${3:Main}' -Layout VStack -Spacing 12 -Padding '24'",
+      "Add-UICanvasLabel '${1:My app}' -FontSize 24 -FontWeight Bold",
+      "$0",
+      "",
+      "Show-PoshUICanvas | Out-Null"
+    ]
+  },
+  "PoshUI page": {
+    "scope": "powershell",
+    "prefix": "poshui-page",
+    "description": "A page with a title and a layout.",
+    "body": [
+      "Add-UICanvasPage -Title '${1:Page}' -Layout ${2:VStack} -Spacing 12 -Padding '24'",
+      "Add-UICanvasLabel '${1:Page}' -FontSize 20 -FontWeight SemiBold",
+      "$0"
+    ]
+  },
+  "PoshUI action": {
+    "scope": "powershell",
+    "prefix": "poshui-action",
+    "description": "A button whose action reads an input, calls the backend and shows the result.",
+    "body": [
+      "Add-UICanvasLabel '${2:Input}'",
+      "Add-UICanvasTextBox -Name ${1:txtInput} -Placeholder '${2:Input}'",
+      "Add-UICanvasButton '${3:Run}' -Name ${4:btnRun} -Action {",
+      "    \\$value = Get-UICanvasValue -Name ${1:txtInput}",
+      "    if (-not \\$value) { Show-UICanvasToast 'Enter a value first.' -Severity warning; return }",
+      "    \\$result = ${5:Invoke-MyOperation} -InputObject \\$value       # the backend: plain PowerShell, no UI calls",
+      "    Set-UICanvasProperty ${6:lblResult} 'Text' \"\\$result\"",
+      "}",
+      "Add-UICanvasLabel '' -Name ${6:lblResult}",
+      "$0"
+    ]
+  },
+  "PoshUI async action": {
+    "scope": "powershell",
+    "prefix": "poshui-async",
+    "description": "A long-running action in its own runspace: the button is disabled while it runs, the first error becomes a toast.",
+    "body": [
+      "Add-UICanvasButton '${1:Start}' -Name ${2:btnStart} -Async -Action {",
+      "    Set-UICanvasProperty ${3:lblStatus} 'Text' 'Working...'",
+      "    Set-UICanvasProperty ${4:prgWork} 'Visible' \\$true",
+      "    \\$result = ${5:Invoke-LongOperation}",
+      "    Set-UICanvasProperty ${4:prgWork} 'Visible' \\$false",
+      "    Set-UICanvasProperty ${3:lblStatus} 'Text' \"Done: \\$result\"",
+      "    Show-UICanvasToast 'Finished.' -Severity success",
+      "}",
+      "Add-UICanvasProgressBar -Name ${4:prgWork} -Visible \\$false",
+      "Add-UICanvasLabel 'Idle' -Name ${3:lblStatus}",
+      "$0"
+    ]
+  },
+  "PoshUI confirm": {
+    "scope": "powershell",
+    "prefix": "poshui-confirm",
+    "description": "Ask before doing something that cannot be undone.",
+    "body": [
+      "\\$ok = Show-UICanvasDialog -Message '${1:This will change the server. Continue?}' -Title '${2:Confirm}' -OkLabel '${3:Continue}' -CancelLabel 'Cancel'",
+      "if (-not \\$ok) { return }",
+      "$0"
+    ]
+  },
+  "PoshUI refresh label": {
+    "scope": "powershell",
+    "prefix": "poshui-refresh",
+    "description": "A label that re-reads its text every few seconds while its page is open.",
+    "body": [
+      "Add-UICanvasLabel -Name ${1:lblLive} -Refresh ${2:5} -Label {",
+      "    ${3:(Get-Service -Name Spooler).Status}",
+      "}",
+      "$0"
+    ]
+  },
+  "PoshUI state": {
+    "scope": "powershell",
+    "prefix": "poshui-state",
+    "description": "Seed canvas state and react when a key changes.",
+    "body": [
+      "New-UICanvasState @{ ${1:selected} = '${2:A}' }",
+      "Watch-UICanvasState ${1:selected} -Action {",
+      "    \\$now = Get-UICanvasState ${1:selected}",
+      "    $0",
+      "}"
+    ]
+  },
+  "PoshUI set property": {
+    "scope": "powershell",
+    "prefix": "poshui-set",
+    "description": "Change a property of a named control at run time.",
+    "body": [
+      "Set-UICanvasProperty -Name ${1:control} -Property ${2:Text} -Value ${3:'value'}"
+    ]
+  },
+  "PoshUI toast": {
+    "scope": "powershell",
+    "prefix": "poshui-toast",
+    "description": "Show a short message.",
+    "body": [
+      "Show-UICanvasToast '${1:Saved.}' -Severity ${2:success}"
+    ]
+  },
+  "PoshUI baked action": {
+    "scope": "powershell",
+    "prefix": "poshui-baked",
+    "description": "An action that needs a value known only when the page is built: bake it in with [scriptblock]::Create.",
+    "body": [
+      "\\$${1:path} = ${2:Join-Path \\$PSScriptRoot 'data'}",
+      "Add-UICanvasButton '${3:Open folder}' -Action ([scriptblock]::Create(\"Invoke-Item '\\$(\\$${1:path} -replace \"'\", \"''\")'\"))",
+      "$0"
+    ]
+  }
+}
