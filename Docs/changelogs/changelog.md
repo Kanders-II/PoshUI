@@ -4,6 +4,13 @@ All notable changes to the PoshUI project are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Completion of your own backend functions in VS Code.** `Install-PoshUIVSCode -Backend .\Ops.ps1` writes
+  `.vscode\poshui-backend.json`; `-AddToProfile` adds a marked block to the VS Code PowerShell profile that, in a
+  project with that file, defines an empty stand-in (same name and parameters, no body) for each backend
+  function, so the editor completes them. Nothing in the backend runs in the editor; a second run replaces the
+  block and leaves the rest of the profile alone.
+
 ## [2.0.0] - 2026-11-08
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through

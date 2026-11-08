@@ -460,6 +460,13 @@ colouring, IntelliSense, PSScriptAnalyzer and the debugger.
   PowerShell extension in `.vscode\extensions.json`. Type `poshui-` in a `.ps1`: `poshui-app`, `poshui-backend`, `poshui-page`,
   `poshui-action`, `poshui-async`, `poshui-confirm`, `poshui-refresh`, `poshui-state`, `poshui-set`, `poshui-toast`,
   `poshui-baked`. An existing snippets file that you changed is kept unless `-Force`.
+- **Your own functions.** VS Code completes a function only when its session has it defined, and your backend is
+  loaded by PoshUI in the app, not in the editor. `Install-PoshUIVSCode -Path <project> -Backend .\Ops.ps1
+  -AddToProfile` writes `.vscode\poshui-backend.json` and adds a marked block to the VS Code PowerShell profile
+  (Windows PowerShell and PowerShell 7): in a project with that file, each backend function gets an empty
+  stand-in with its real parameters, so `Get-DiskReport -Comp<Tab>` completes. Nothing in the backend runs in the
+  editor. Restart the PowerShell session after the backend gains a function; running the command again replaces
+  the block and leaves the rest of the profile alone.
 - **Portable.** VS Code's portable mode (the zip plus a `data` folder) and an offline `.vsix` of the PowerShell
   extension work on a machine with no internet access.
 
