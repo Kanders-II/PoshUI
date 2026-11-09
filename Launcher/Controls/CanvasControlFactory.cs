@@ -255,6 +255,20 @@ namespace Launcher.Controls
             if (string.IsNullOrEmpty(nm)) nm = c.Name;
             if (!string.IsNullOrEmpty(nm)) System.Windows.Automation.AutomationProperties.SetName(el, nm);
             if (!string.IsNullOrEmpty(c.Tooltip)) System.Windows.Automation.AutomationProperties.SetHelpText(el, c.Tooltip);
+            // A field with -Placeholder (and the password field) is a Grid around the input, and a Grid has no automation
+            // peer: the name set above reaches nobody. Name the input(s) inside it too, and give them the placeholder as
+            // help text, so a screen reader (and UI automation) finds "txtName" and hears "Your name".
+            var wrapper = el as Panel;
+            bool field = new[] { "TextBox", "MultiLine", "RichEdit", "Password" }.Contains(c.Type ?? "", StringComparer.OrdinalIgnoreCase);   // not a container's children
+            if (wrapper != null && field)
+            {
+                string hint = !string.IsNullOrEmpty(c.Tooltip) ? c.Tooltip : PStr(c, "Placeholder");
+                foreach (var input in wrapper.Children.OfType<Control>().Where(x => x is TextBox || x is PasswordBox))
+                {
+                    if (!string.IsNullOrEmpty(nm)) System.Windows.Automation.AutomationProperties.SetName(input, nm);
+                    if (!string.IsNullOrEmpty(hint)) System.Windows.Automation.AutomationProperties.SetHelpText(input, hint);
+                }
+            }
         }
 
         /// <summary>Optional neon glow on ANY control: -Properties @{ Glow='#34D399'; GlowRadius=16; GlowPulse=$true }.
