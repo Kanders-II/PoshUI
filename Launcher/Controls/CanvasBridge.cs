@@ -131,7 +131,9 @@ namespace Launcher.Controls
 function Set-UICanvasValue { param([Parameter(Mandatory,Position=0)][string]$Name,[Parameter(Position=1)]$Value,[switch]$Quiet) $__PoshUICanvasBridge.SetValue($Name,$Value,[bool]$Quiet) }
 function Set-UICanvasProperty { param([Parameter(Mandatory,Position=0)][string]$Name,[Parameter(Mandatory,Position=1)][string]$Property,[Parameter(Position=2)]$Value,[switch]$Quiet) $__PoshUICanvasBridge.SetProperty($Name,$Property,$Value,[bool]$Quiet) }
 function Get-UICanvasValue { param([Parameter(Mandatory,Position=0)][string]$Name) $__PoshUICanvasBridge.GetValue($Name) }
-function Show-UICanvasPage { param([Parameter(Mandatory,Position=0)]$Page) $__PoshUICanvasBridge.NavigateToPage([string]$Page) }
+function Show-UICanvasPage { param([Parameter(Position=0)]$Page,[switch]$Back) if ($Back) { $__PoshUICanvasBridge.NavigateBack() } elseif ($null -ne $Page -and ""$Page"" -ne '') { $__PoshUICanvasBridge.NavigateToPage([string]$Page) } }
+function Set-UICanvasPageBadge { param([Parameter(Mandatory,Position=0)][string]$Page,[Parameter(Position=1)]$Value,[ValidateSet('Accent','Success','Warning','Error')][string]$Severity='Accent') $__PoshUICanvasBridge.SetPageBadge($Page,$(if ($null -eq $Value) { '' } else { [string]$Value }),$(if ($Severity -eq 'Accent') { '' } else { $Severity })) }
+function Set-UICanvasStatus { param([Parameter(Position=0)][string]$Text,[ValidateSet('Info','Success','Warning','Error')][string]$Severity='Info') $__PoshUICanvasBridge.SetStatus($Text,$(if ($Severity -eq 'Info') { '' } else { $Severity })) }
 function Submit-UICanvas { $__PoshUICanvasBridge.Submit() }
 function Lock-UICanvasNavigation { $__PoshUICanvasBridge.SetNavLock($true) }
 function Unlock-UICanvasNavigation { $__PoshUICanvasBridge.SetNavLock($false) }
@@ -150,6 +152,36 @@ function Set-UICanvasState { param([Parameter(Mandatory,Position=0)][string]$Nam
 function Get-UICanvasState { param([Parameter(Position=0)][string]$Name) $__PoshUICanvasBridge.GetState($Name) }
 function Set-UICanvasTheme { param([Parameter(Mandatory,Position=0)][ValidateSet('Light','Dark','Toggle')][string]$Mode) $__PoshUICanvasBridge.SetTheme($Mode) }
 function Get-UICanvasTheme { $__PoshUICanvasBridge.GetTheme() }
+# Project mode: a page's own script registers what its named elements do. The handlers stay in this runspace as
+# scriptblocks (so they keep the page script's functions and variables); the engine only knows which element and
+# event to listen to, and calls back with the event.
+$global:__PoshUIHandlers = @{}; $global:__PoshUIPageLoaded = @{}; $global:__PoshUIPagesRun = @{}
+function Register-UIAction { param([Parameter(Mandatory,Position=0)][string]$Name,[Parameter(Position=1)][Alias('Event')]$EventName,[Parameter(Position=2)][scriptblock]$Script)
+    if ($EventName -is [scriptblock]) { $Script = $EventName; $EventName = '' }
+    if ($null -eq $Script) { throw 'Register-UIAction: give the script to run.' }
+    if ($__PoshUIAsyncJob) { throw 'Register-UIAction cannot be used in a background job.' }
+    $global:__PoshUIHandlers[($Name + '|' + [string]$EventName)] = $Script
+    $__PoshUICanvasBridge.RegisterAction($Name,[string]$EventName) }
+function Register-UIPageLoaded { param([Parameter(Mandatory,Position=0)]$Page,[Parameter(Position=1)][scriptblock]$Script)
+    if ($Page -is [scriptblock]) { $Script = $Page; $Page = $global:__PoshUICurrentPage }
+    if ($null -eq $Script) { throw 'Register-UIPageLoaded: give the script to run.' }
+    if (-not $Page) { throw 'Register-UIPageLoaded: name the page (only a page script has a current page).' }
+    if ($__PoshUIAsyncJob) { throw 'Register-UIPageLoaded cannot be used in a background job.' }
+    if (-not $global:__PoshUIPageLoaded.ContainsKey([string]$Page)) { $global:__PoshUIPageLoaded[[string]$Page] = New-Object System.Collections.ArrayList }
+    [void]$global:__PoshUIPageLoaded[[string]$Page].Add($Script) }
+function __PoshUIEnterPage { param($Page,$Path)
+    if ($Path -and -not $global:__PoshUIPagesRun.ContainsKey($Page)) {
+        $global:__PoshUIPagesRun[$Page] = $true
+        $global:__PoshUICurrentPage = $Page
+        # Its own module scope: two pages may each have an Update-List without stepping on each other.
+        try { $null = New-Module -Name ('PoshUIPage.' + $Page) -ArgumentList $Path -ScriptBlock { param($__PoshUIPagePath) . $__PoshUIPagePath; Export-ModuleMember -Function @() -Variable @() -Alias @() } }
+        finally { $global:__PoshUICurrentPage = $null }
+    }
+    $global:UIEvent = @{ Name = $Page; Event = 'PageLoaded'; Page = $Page }
+    foreach ($__h in @($global:__PoshUIPageLoaded[[string]$Page])) { if ($__h) { & $__h $global:UIEvent } } }
+function __PoshUIDispatch { param($e) $global:UIEvent = $e; $__h = $global:__PoshUIHandlers[$e.Key]; if ($__h) { & $__h $e } }
+Set-Alias Get-UIValue Get-UICanvasValue; Set-Alias Set-UIValue Set-UICanvasValue; Set-Alias Set-UIProperty Set-UICanvasProperty
+Set-Alias Show-UIPage Show-UICanvasPage; Set-Alias Start-UIAsync Start-UICanvasAsync
 $InformationPreference = 'Continue'
 ";
 
@@ -260,6 +292,14 @@ $InformationPreference = 'Continue'
                     }
                     catch { Diag("Add-UICanvasShortcut: '" + g + "' is not a valid key gesture."); }
                 }
+            }
+            // Project mode: an element a page script listens to is hooked again on every build of its page, and a
+            // page's own XAML root runs the page script (once) and its page-loaded handlers (each visit).
+            if (_handlers.Count > 0) AttachHandlers(cc);
+            if (cc.Def != null && string.Equals(cc.Def.Type, "Xaml", StringComparison.OrdinalIgnoreCase))
+            {
+                string projectPage = PropStr(cc, "ProjectPage");
+                if (!string.IsNullOrEmpty(projectPage)) { _projectPage = projectPage; EnterPage(projectPage, PropStr(cc, "CodeBehind")); }
             }
             StartRefresh(cc);
             StartClock(cc);
@@ -431,6 +471,9 @@ $InformationPreference = 'Continue'
         // ── Event execution (Action / OnChange) ───────────────────────────────────
         public void RunEvent(string name, string eventName)
         {
+            // Project mode: Register-UIAction <name> { } with no event listens to the element's own event.
+            HashSet<string> registered;
+            if (_handlers.TryGetValue(name ?? "", out registered) && registered.Contains("")) RunHandler(name, "", eventName, null);
             CanvasControl cc;
             if (!_byName.TryGetValue(name ?? "", out cc) || cc.Def == null) return;
             bool clicked = string.Equals(eventName, "Clicked", StringComparison.OrdinalIgnoreCase);
@@ -486,6 +529,181 @@ $InformationPreference = 'Continue'
                 // An action's first error reaches the operator (2.0), not only the log file.
                 if (firstError != null && !_disposed) { try { Toast(label + ": " + firstError, "error", 6000); } catch { } }
             });
+        }
+
+        // ── Project mode: handlers a page script registers, and the page scripts themselves ─────────────
+        private readonly Dictionary<string, HashSet<string>> _handlers = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, object> _pendingEvents = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        private string _projectPage;   // the project page on screen (null on a page built from cmdlets)
+        private int _eventSerial;
+
+        /// <summary>Register-UIAction: remember that <paramref name="name"/> has a handler for <paramref name="evt"/>
+        /// (empty: the element's own event) and, when the element is on screen, start listening. The handler itself
+        /// stays in the runspace; nothing in a definition or a XAML file can register one.</summary>
+        public void RegisterAction(string name, string evt)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            string e = (evt ?? "").Trim();
+            _ui.Invoke((Action)(() =>
+            {
+                HashSet<string> set;
+                if (!_handlers.TryGetValue(name, out set)) { set = new HashSet<string>(StringComparer.OrdinalIgnoreCase); _handlers[name] = set; }
+                set.Add(e);
+                CanvasControl cc;
+                if (_byName.TryGetValue(name, out cc)) AttachHandlers(cc);
+                else if (e.Length > 0) Diag("Register-UIAction: no element named '" + name + "' is on screen yet; '" + e + "' is hooked when its page is built.");
+            }));
+        }
+
+        /// <summary>Hooks every named event registered for this element that is not hooked yet. A page is rebuilt on
+        /// each visit, so this runs from Register too: the new element gets the hooks the old one had. UI thread.</summary>
+        private void AttachHandlers(CanvasControl cc)
+        {
+            HashSet<string> set;
+            if (cc == null || cc.Element == null || string.IsNullOrEmpty(cc.Name) || !_handlers.TryGetValue(cc.Name, out set)) return;
+            foreach (var evt in set)
+            {
+                if (evt.Length == 0) continue;
+                if (cc.Hooked == null) cc.Hooked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!cc.Hooked.Add(evt)) continue;
+                try
+                {
+                    var ei = cc.Element.GetType().GetEvent(evt, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+                    if (ei == null) { Diag("Register-UIAction: " + cc.Element.GetType().Name + " '" + cc.Name + "' has no event named '" + evt + "'."); continue; }
+                    var hook = new EventHook { Bridge = this, Name = cc.Name, Key = evt, Shown = ei.Name };
+                    ei.AddEventHandler(cc.Element, Delegate.CreateDelegate(ei.EventHandlerType, hook, typeof(EventHook).GetMethod("On")));
+                }
+                catch (Exception ex) { Diag("Register-UIAction: '" + evt + "' on '" + cc.Name + "' could not be hooked: " + ex.Message); }
+            }
+        }
+
+        private sealed class EventHook
+        {
+            internal CanvasBridge Bridge; internal string Name, Key, Shown;
+            public void On(object sender, EventArgs e) { Bridge.RunHandler(Name, Key, Shown, e); }
+        }
+
+        /// <summary>Runs one registered handler on the gated runspace with $UIEvent set. An event that fires again
+        /// before its handler has started (typing, a mouse move) is not queued a second time: the handler runs once,
+        /// with the latest arguments, and reads current values itself.</summary>
+        private void RunHandler(string name, string evt, string shown, object args)
+        {
+            if (_disposed) return;
+            string key = name + "|" + evt;
+            // A key press or a mouse button is one thing the user did: each runs. Everything else merges.
+            bool discrete = args is System.Windows.Input.KeyEventArgs || args is System.Windows.Input.MouseButtonEventArgs;
+            string pending = discrete ? key + "|" + System.Threading.Interlocked.Increment(ref _eventSerial) : key;
+            lock (_pendingEvents)
+            {
+                bool queued = _pendingEvents.ContainsKey(pending);
+                _pendingEvents[pending] = args;
+                if (queued) return;
+            }
+            string page = _projectPage;
+            RunGated(name + "." + shown, ps =>
+            {
+                object a;
+                lock (_pendingEvents) { _pendingEvents.TryGetValue(pending, out a); _pendingEvents.Remove(pending); }
+                var ev = new System.Collections.Hashtable(StringComparer.OrdinalIgnoreCase) { { "Name", name }, { "Event", shown }, { "Key", key }, { "Args", a }, { "Page", page } };
+                try { ev["Value"] = GetValue(name); } catch { }
+                ps.AddCommand("__PoshUIDispatch").AddArgument(ev);
+            });
+        }
+
+        /// <summary>A project page was built: run its script the first time, then its Register-UIPageLoaded handlers
+        /// (every visit - the page is new each time, so that is where it fills its lists).</summary>
+        private void EnterPage(string page, string codeBehind)
+        {
+            if (_disposed || string.IsNullOrEmpty(page)) return;
+            string path = codeBehind;
+            if (!string.IsNullOrEmpty(path))
+            {
+                string why;
+                if (!TrustPolicy.IsPathAllowed(path, out why))
+                {
+                    AuditLogger.LogSecurityViolation("Page script refused", page + ": " + why);
+                    Diag("Page '" + page + "': its script was refused: " + why);
+                    path = null;
+                }
+                else if (!System.IO.File.Exists(path)) { Diag("Page '" + page + "': script not found: " + path); path = null; }
+            }
+            string key = "page|" + page;
+            lock (_pendingEvents)
+            {
+                if (_pendingEvents.ContainsKey(key)) return;
+                _pendingEvents[key] = null;
+            }
+            RunGated("page " + page, ps =>
+            {
+                lock (_pendingEvents) { _pendingEvents.Remove(key); }
+                ps.AddCommand("__PoshUIEnterPage").AddArgument(page).AddArgument(path);
+            });
+        }
+
+        /// <summary>One pipeline on the action runspace, in turn with the actions; errors are logged and the first is toasted.</summary>
+        private void RunGated(string label, Action<PowerShell> build)
+        {
+            Task.Run(() =>
+            {
+                _gate.Wait();
+                string firstError = null;
+                try
+                {
+                    if (_disposed) return;
+                    using (var ps = PowerShell.Create())
+                    {
+                        ps.Runspace = _runspace;
+                        build(ps);
+                        ps.Streams.Error.DataAdded += (s, e) =>
+                        {
+                            var col = s as PSDataCollection<ErrorRecord>;
+                            if (col == null || e.Index >= col.Count) return;
+                            var rec = col[e.Index];
+                            var text = rec.ToString();
+                            if (rec.InvocationInfo != null && !string.IsNullOrEmpty(rec.InvocationInfo.ScriptName))
+                                text += " (" + System.IO.Path.GetFileName(rec.InvocationInfo.ScriptName) + ":" + rec.InvocationInfo.ScriptLineNumber + ")";
+                            if (firstError == null) firstError = text;
+                            LoggingService.Warn("[" + label + "] " + text, component: "CanvasBridge");
+                        };
+                        ps.Invoke();
+                        LoggingService.Info("Canvas handler ran: " + label, component: "CanvasBridge");
+                    }
+                }
+                catch (Exception ex) { LoggingService.Error("Canvas handler '" + label + "' failed: " + ex.Message, component: "CanvasBridge"); if (firstError == null) firstError = ex.Message; }
+                finally { _gate.Release(); }
+                if (firstError != null && !_disposed) { try { Toast(label + ": " + firstError, "error", 6000); } catch { } }
+            });
+        }
+
+        // ── Screen readers ─────────────────────────────────────────────────────────────────────────
+        /// <summary>Tells a screen reader this element's text is new. The element becomes a live region (polite, or
+        /// assertive for an error) unless its markup already chose; the reader is told once the layout has settled.</summary>
+        internal static void Announce(FrameworkElement el, bool assertive)
+        {
+            if (el == null) return;
+            try
+            {
+                if (System.Windows.Automation.AutomationProperties.GetLiveSetting(el) == System.Windows.Automation.AutomationLiveSetting.Off)
+                    System.Windows.Automation.AutomationProperties.SetLiveSetting(el, assertive ? System.Windows.Automation.AutomationLiveSetting.Assertive : System.Windows.Automation.AutomationLiveSetting.Polite);
+                el.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)(() =>
+                {
+                    try
+                    {
+                        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(el) ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(el);
+                        if (peer != null) peer.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+                    }
+                    catch { }
+                }));
+            }
+            catch { }
+        }
+
+        /// <summary>A script changed this element's text: a screen reader hears it when the page marked the element as a
+        /// live region (AutomationProperties.LiveSetting="Polite" or "Assertive" in a XAML page).</summary>
+        private static void AnnounceIfLive(FrameworkElement el)
+        {
+            if (el == null) return;
+            try { if (System.Windows.Automation.AutomationProperties.GetLiveSetting(el) != System.Windows.Automation.AutomationLiveSetting.Off) Announce(el, false); } catch { }
         }
 
         private volatile bool _disposed;
@@ -584,7 +802,7 @@ $InformationPreference = 'Continue'
             _ui.Invoke((Action)(() =>
             {
                 CanvasControl cc;
-                if (_byName.TryGetValue(name ?? "", out cc)) { if (cc.SetValue != null) cc.SetValue(value); else { if (!quiet) Diag("Set-UICanvasValue: control '" + name + "' has no settable value."); } }
+                if (_byName.TryGetValue(name ?? "", out cc)) { if (cc.SetValue != null) { cc.SetValue(value); AnnounceIfLive(cc.Element); } else { if (!quiet) Diag("Set-UICanvasValue: control '" + name + "' has no settable value."); } }
                 else if (!quiet) Diag("Set-UICanvasValue: no control named '" + name + "'.");
             }));
         }
@@ -629,6 +847,7 @@ $InformationPreference = 'Continue'
                         if (el is TextBlock tbl) tbl.Text = Str(value);
                         else if (el is ContentControl cctl) cctl.Content = value;
                         else if (cc.SetValue != null) cc.SetValue(value);
+                        AnnounceIfLive(el);
                         break;
                     case "appendline":
                         if (el is TextBox console) { console.AppendText(Str(value) + Environment.NewLine); console.ScrollToEnd(); }
@@ -648,6 +867,17 @@ $InformationPreference = 'Continue'
                         { var im = el as Image; if (im != null) { var bs = CanvasControlFactory.MakeImageSource(Str(value)); if (bs != null) im.Source = bs; } break; }
                     case "backgroundimage":
                         { var bd2 = el as Border; var bs2 = CanvasControlFactory.MakeImageSource(Str(value)); if (bd2 != null && bs2 != null) bd2.Background = new System.Windows.Media.ImageBrush(bs2) { Stretch = Stretch.UniformToFill }; break; }
+                    case "itemssource":
+                        {
+                            // Data for a list. A list that draws its items with a template (a XAML page's ItemTemplate) gets
+                            // rows whose fields bind by name at any depth, nested lists included; a grid or a plain list
+                            // gets the flat table it always did.
+                            var ic = el as ItemsControl ?? FindItemsControl(el);
+                            if (ic == null) { if (!quiet) Diag("Set-UICanvasProperty: '" + name + "' is not a list, so it has no ItemsSource."); break; }
+                            bool templated = !(ic is DataGrid) && (ic.ItemTemplate != null || ic.ItemTemplateSelector != null);
+                            ic.ItemsSource = (templated ? CanvasRow.ListFrom(value) : CoerceItemsSource(value)) as System.Collections.IEnumerable;
+                            break;
+                        }
                     case "spin":
                         {
                             // Continuous rotation for "processing/busy" indicators (any icon or image).
@@ -831,10 +1061,38 @@ $InformationPreference = 'Continue'
                     Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 2, Opacity = 0.5, Color = System.Windows.Media.Colors.Black }
                 };
                 border.Child = new TextBlock { Text = message ?? "", Foreground = Brush(fg), FontSize = 13, FontWeight = FontWeights.SemiBold };
+                if (CanvasLook.Fluent)
+                {
+                    // A Windows 11 surface (the flyout fill and stroke) with the status glyph in its theme colour and the
+                    // message in the body text colour, so it reads in light and dark.
+                    string sv = (severity ?? "").ToLowerInvariant();
+                    string key = sv == "success" || sv == "ok" ? "SuccessBrush" : sv == "warning" ? "WarningBrush" : sv == "error" || sv == "danger" ? "ErrorBrush" : "FluentAccentTextBrush";
+                    string glyph = key == "SuccessBrush" ? "" : key == "WarningBrush" ? "" : key == "ErrorBrush" ? "" : "";
+                    border.SetResourceReference(Border.BackgroundProperty, "FluentFlyoutBrush");
+                    border.SetResourceReference(Border.BorderBrushProperty, "FluentFlyoutStrokeBrush");
+                    border.BorderThickness = new Thickness(1);
+                    border.Padding = new Thickness(14, 11, 18, 12);
+                    border.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.3, Color = System.Windows.Media.Colors.Black };
+                    var row = new StackPanel { Orientation = Orientation.Horizontal };
+                    var ic = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Margin = new Thickness(0, 1, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+                    ic.SetResourceReference(TextBlock.ForegroundProperty, key);
+                    var tx = new TextBlock { Text = message ?? "", FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+                    tx.SetResourceReference(TextBlock.ForegroundProperty, "BodyForegroundBrush");
+                    row.Children.Add(ic); row.Children.Add(tx);
+                    border.Child = row;
+                }
                 var g = root as Grid;
                 if (g != null) { Grid.SetRowSpan(border, Math.Max(1, g.RowDefinitions.Count)); Grid.SetColumnSpan(border, Math.Max(1, g.ColumnDefinitions.Count)); }
                 Panel.SetZIndex(border, 99999);
                 root.Children.Add(border);
+                // A screen reader reads the toast as it appears: an error at once, anything else when it next pauses.
+                {
+                    var say = border.Child as TextBlock;
+                    var sayRow = border.Child as Panel;
+                    if (sayRow != null) foreach (var ch in sayRow.Children) { var t = ch as TextBlock; if (t != null) say = t; }
+                    string sev = (severity ?? "").ToLowerInvariant();
+                    if (say != null) Announce(say, sev == "error" || sev == "danger");
+                }
                 border.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(180))));
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(durationMs <= 0 ? 3000 : durationMs) };
                 timer.Tick += (s, e) =>
@@ -1028,9 +1286,20 @@ $InformationPreference = 'Continue'
                     stack.Children.Add(m);
                 }
 
+                bool fluent = CanvasLook.Fluent;
                 var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4), MinWidth = 180 };
-                card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundBrush");
-                card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                card.SetResourceReference(Border.BackgroundProperty, fluent ? "FluentFlyoutBrush" : "CardBackgroundBrush");
+                card.SetResourceReference(Border.BorderBrushProperty, fluent ? "FluentFlyoutStrokeBrush" : "BorderBrush");
+                // A flat row template: the stock button chrome painted its own pale-blue hover over the theme.
+                var rowBorder = new FrameworkElementFactory(typeof(Border));
+                rowBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+                rowBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+                rowBorder.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+                var rowContent = new FrameworkElementFactory(typeof(ContentPresenter));
+                rowContent.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+                rowContent.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                rowBorder.AppendChild(rowContent);
+                var rowTemplate = new ControlTemplate(typeof(Button)) { VisualTree = rowBorder };
                 card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.5, Color = Colors.Black };
                 card.Child = stack;
 
@@ -1053,7 +1322,10 @@ $InformationPreference = 'Continue'
                         var captured = it;
                         var btn = new Button { Content = it, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 7, 16, 7), Margin = new Thickness(2, 1, 2, 1), BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, MinWidth = 170 };
                         btn.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
-                        btn.MouseEnter += (s, e) => btn.Background = Brush("#1B2740");
+                        btn.Template = rowTemplate;
+                        if (fluent) btn.FontSize = 14;
+                        // The hover follows the theme (was a fixed navy, which stood out on a light theme).
+                        btn.MouseEnter += (s, e) => { if (fluent) btn.SetResourceReference(Control.BackgroundProperty, "FluentSubtleHoverBrush"); else btn.Background = CanvasTheme.ForKeyTint("BodyForegroundBrush", "#E5E7EB", 0x1C); };
                         btn.MouseLeave += (s, e) => btn.Background = System.Windows.Media.Brushes.Transparent;
                         btn.Click += (s, e) => { result = captured; popup.IsOpen = false; };
                         stack.Children.Add(btn);
@@ -1291,6 +1563,7 @@ $InformationPreference = 'Continue'
                     LoggingService.Trace("Page left: stopped " + prev.Timers.Count + " timer(s)", component: "CanvasBridge");
                 prev.Clear();
             }
+            _projectPage = null;
             var page = new TimerScope();
             _page = page;
             var prevSink = _sink;
@@ -1467,6 +1740,43 @@ $InformationPreference = 'Continue'
             if (_bindItems.TryGetValue(key, out ilist))
                 foreach (var b in ilist) SetItemsSource(b, value);   // collection bound -> rebuild rows (auto add/remove)
             foreach (var w in _stateWatchers) if (string.Equals(w.Item1, key, StringComparison.OrdinalIgnoreCase)) RunEvent(w.Item2, "Clicked");
+        }
+
+        /// <summary>Set by the host: go back to the page shown before this one; false when there is none.</summary>
+        public Func<bool> BackNavigator;
+        /// <summary>Set by the host: put a short text on a page's navigation item (page, text, kind).</summary>
+        public Action<string, string, string> PageBadgeSetter;
+        /// <summary>Set by the host: the status line under the page (text, kind); empty text hides it.</summary>
+        public Action<string, string> StatusSetter;
+
+        /// <summary>Show-UICanvasPage -Back.</summary>
+        public bool NavigateBack()
+        {
+            var nav = BackNavigator;
+            if (nav == null) return false;
+            return (bool)_ui.Invoke((Func<bool>)(() => { CaptureValues(); return nav(); }));
+        }
+
+        /// <summary>Set-UICanvasPageBadge.</summary>
+        public void SetPageBadge(string page, string text, string kind)
+        {
+            var f = PageBadgeSetter;
+            if (f == null) { Diag("Set-UICanvasPageBadge: this host has no page navigation."); return; }
+            _ui.BeginInvoke((Action)(() => f(page, text, kind)));
+        }
+
+        /// <summary>Set-UICanvasStatus.</summary>
+        public void SetStatus(string text, string kind)
+        {
+            var f = StatusSetter;
+            if (f == null) { Diag("Set-UICanvasStatus: this host has no status line."); return; }
+            _ui.BeginInvoke((Action)(() =>
+            {
+                f(text, kind);
+                var win = System.Windows.Application.Current != null ? System.Windows.Application.Current.MainWindow : null;
+                var line = win != null ? win.FindName("StatusLineText") as FrameworkElement : null;
+                if (line != null && !string.IsNullOrEmpty(text)) Announce(line, string.Equals(kind, "error", StringComparison.OrdinalIgnoreCase));
+            }));
         }
 
         public void NavigateToPage(string page)

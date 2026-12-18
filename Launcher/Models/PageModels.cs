@@ -156,7 +156,10 @@ namespace Launcher.Services
         public string SupportLink { get; set; }
         public string IconPath { get; set; }
         public string IconGlyph { get; set; }
-        
+        // Canvas: a page kept out of the navigation, and the page whose item stays selected while it shows.
+        public bool Hidden { get; set; }
+        public string Parent { get; set; }
+
         // Controls added via Add-WizardBanner, Add-WizardVisualizationCard, etc.
         public System.Collections.IList Controls { get; set; }
 
@@ -177,6 +180,7 @@ namespace Launcher.Services
         public string SidebarHeaderIcon { get; set; }
         public string SidebarHeaderIconOrientation { get; set; }
         public string Theme { get; set; }  // Light, Dark, or Auto
+        public string Look { get; set; }   // Classic (default) or Fluent: Windows 11 control styles, palette, accent, font and Mica
         public Dictionary<string, string> ThemeOverrides { get; set; }  // Flat color override dictionary from Set-UITheme
         public Dictionary<string, string> ThemeOverridesLight { get; set; }  // Light-mode specific overrides (merged with base)
         public Dictionary<string, string> ThemeOverridesDark { get; set; }  // Dark-mode specific overrides (merged with base)

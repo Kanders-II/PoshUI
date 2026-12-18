@@ -153,6 +153,16 @@ animation, 3D, a bespoke navigation rail.
 event attributes; a relative `-Path` resolves against the calling script's folder (a dot-sourced file's own),
 but relative paths *inside* the markup don't resolve against it. Keep islands small and self-contained.
 
+### 3.9a Project mode: XAML pages with a script beside each
+`Show-PoshUIProject <folder>` runs an app whose pages are XAML files (`Pages\<Name>.xaml`), each with a script
+beside it (`Pages\<Name>.ps1`) that calls `Register-UIAction <name> [<event>] { }` and `Register-UIPageLoaded { }`.
+`App.psd1` holds the title, look, page list and `Library` files. Lists are data plus one `ItemTemplate`
+(`Set-UIProperty <list> ItemsSource <rows>`), not a control per row. Choose it for design-heavy screens, long
+lists, or XAML handed over by someone else; stay with cmdlets for a short tool.
+**Rules:** a page is rebuilt on every visit, so fill it in `Register-UIPageLoaded`; each page script has its own
+scope (shared functions go in `Library`); `x:Name` values are app-wide; a page file cannot hold code. Full guide:
+[Projects](/canvas/projects).
+
 ### 3.10 Secondary windows and transient surfaces
 `New-UICanvasWindow` + `Show-UICanvasWindow` for a second window; `Show-UICanvasDialog` (confirm or prompt,
 returns a value), `Show-UICanvasFlyout` (anchored choice), `Show-UICanvasToast` (non-blocking feedback).

@@ -134,8 +134,22 @@ namespace Launcher.Controls
         public static Brush ForColor(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
+            // A theme key in braces ('{SuccessBrush}', '{CardBackgroundBrush}') is that key's live brush: it follows light/dark,
+            // the look and Set-UITheme with no colour of the author's own.
+            var t = value.Trim();
+            if (t.Length > 2 && t[0] == '{' && t[t.Length - 1] == '}') return ForKey(t.Substring(1, t.Length - 2).Trim(), "#808080");
             var key = Normalize(value);
             SolidColorBrush live;
+            // The Fluent look: the Classic palette's stock colours (the slate text greys, the status green/amber/red, the
+            // indigo accent) that cmdlets and pages pass as plain hex become the Fluent palette's own live brushes, so
+            // they follow light/dark and the accent. A colour the author's -ColorMap names is left to the map.
+            if (CanvasLook.Fluent && (_map == null || !_map.ContainsKey(key)))
+            {
+                Color sc;
+                string stock;
+                if (TryParse(value, out sc) && sc.A == 255 && FluentStock.TryGetValue(string.Format("#{0:X2}{1:X2}{2:X2}", sc.R, sc.G, sc.B), out stock))
+                    return ForKey(stock, value);
+            }
             if (_authorBrushes.TryGetValue(key, out live)) return live;
 
             Color c;
@@ -145,10 +159,27 @@ namespace Launcher.Controls
             return live;
         }
 
+        /// <summary>Classic stock colour -> Fluent palette key (see ForColor).</summary>
+        private static readonly Dictionary<string, string> FluentStock = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "#94A3B8", "SecondaryForegroundBrush" }, { "#64748B", "FluentTertiaryTextBrush" },
+            { "#C7D2FE", "BodyForegroundBrush" }, { "#E2E8F0", "BodyForegroundBrush" }, { "#E5E7EB", "BodyForegroundBrush" }, { "#E5E9F5", "BodyForegroundBrush" },
+            { "#34D399", "SuccessBrush" }, { "#FBBF24", "WarningBrush" }, { "#F87171", "ErrorBrush" },
+            { "#93C5FD", "FluentAccentTextBrush" }, { "#6366F1", "FluentAccentBrush" },
+        };
+
         /// <summary>An author colour as it should render right now (mapped when the map is active).
         /// For places that need a Color rather than a brush; pair with Track() to keep it live.</summary>
         public static Color ResolveColor(string value, Color fallback)
         {
+            // A theme key in braces ('{FluentAccentBrush}') is that key's colour now, so a gradient stop written
+            // with one follows light/dark and the accent like a solid colour does.
+            var v = value == null ? null : value.Trim();
+            if (v != null && v.Length > 2 && v[0] == '{' && v[v.Length - 1] == '}')
+            {
+                var themed = ForKey(v.Substring(1, v.Length - 2).Trim(), "#6366F1") as SolidColorBrush;
+                return themed != null ? themed.Color : fallback;
+            }
             Color c;
             if (!TryParse(value, out c)) return fallback;
             return Resolve(Normalize(value), c);

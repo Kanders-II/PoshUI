@@ -42,11 +42,27 @@
     fires in the host first and the real in-app tick then short-circuits. Either clear the guard after
     building the canvas and before `Show-PoshUICanvas`, or arm on the first tick and act on the second.
 
+11. **A Grid with `-Spacing` sits inside the page edge.** A Grid gives each child half the spacing as a margin
+    on every side, so the grid's outer edge is `Spacing / 2` in from where a heading above it starts. To line
+    them up, give the grid a negative side margin of the same amount:
+    ```powershell
+    Add-UICanvasLabel 'Servers' -FontSize 20
+    Add-UICanvasPanel -Layout Grid -Columns 3 -Spacing 16 -Properties @{ Margin = '-8,0,-8,0' } -Children {
+        # cards ...
+    }
+    ```
+    A child with its own `Margin` keeps it and gets no spacing margin.
+
+12. **A carousel's slides are its direct children.** Wrap a slide's content in one card or panel; three labels
+    placed straight in `-Children` are three slides.
+
 ## Idioms
 
 - **Live label:** `Add-UICanvasLabel -Refresh 1 -Label { Get-Date -Format HH:mm:ss }`.
 - **Disable a button while working:** `Set-UICanvasProperty go Enabled $false` … `…$true`.
 - **Busy spinner:** `Set-UICanvasProperty icon Spin $true` / `$false`, or `Add-UICanvasProgressRing`.
+- **One-line label that ends in "...":** `-Properties @{ TextWrapping = 'NoWrap'; TextTrimming = 'CharacterEllipsis' }`.
+- **A colour that follows the theme:** a theme key in braces, `-Foreground '{SuccessBrush}'` (see [05](05-theming.md#theme-keys-as-colours)).
 - **Two-column form:** a `-Layout Grid -Columns 2 -Spacing 12` panel; each child takes a column.
 - **App shell:** a `-Layout Dock` page with a left nav `Panel` (docked) and a content `Panel` filling the rest.
 - **Cards from data:** `Add-UICanvasRepeater` inside a grid panel (static) or a `DataGrid -BindItems` (live).

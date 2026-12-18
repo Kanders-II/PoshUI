@@ -60,6 +60,7 @@
     
     <!-- ═══ SEMANTIC BRUSHES ═══ -->
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}"/>
+    <SolidColorBrush x:Key="NavBadgeForegroundBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}"/>
@@ -74,7 +75,11 @@
     <!-- ═══ SIDEBAR THEME (Dark) ═══ -->
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#1A202C"/>
     <SolidColorBrush x:Key="SidebarTextBrush" Color="#E2E8F0"/>
-    <SolidColorBrush x:Key="SidebarHighlightBrush" Color="{StaticResource PrimaryColor}"/>
+    <FontWeight x:Key="SidebarCurrentFontWeight">Bold</FontWeight>   <!-- the current page in the sidebar; the Fluent look sets Normal -->
+    <Thickness x:Key="SidebarStepRowMargin">0,8,0,0</Thickness>   <!-- a sidebar page row's spacing; the Fluent look tightens these to Windows 11's -->
+    <Thickness x:Key="SidebarStepIconMargin">0,8,0,0</Thickness>
+    <Thickness x:Key="SidebarStepTextPadding">12,8</Thickness>
+        <SolidColorBrush x:Key="SidebarHighlightBrush" Color="{StaticResource PrimaryColor}"/>
     
     <!-- ═══ BORDER & DIVIDER BRUSHES ═══ -->
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource Gray300}"/>
@@ -102,6 +107,7 @@
     
     <!-- ═══ ICON BUTTON BRUSHES (Subtle) ═══ -->
     <SolidColorBrush x:Key="IconButtonHoverBrush" Color="#10000000"/>
+    <SolidColorBrush x:Key="SidebarStepHoverBrush" Color="#10000000"/>   <!-- a sidebar step under the pointer; the Fluent look hovers the row instead -->
     <SolidColorBrush x:Key="IconButtonCheckedBrush" Color="#20000000"/>
     
     <!-- ═══ TITLE BAR BRUSHES ═══ -->

@@ -44,6 +44,7 @@ export default {
         text: 'Canvas',
         items: [
           { text: 'About Canvas', link: '/canvas/about' },
+          { text: 'Projects (XAML pages)', link: '/canvas/projects' },
           { text: 'Capability Reference', link: '/Canvas-Reference' }
         ]
       },

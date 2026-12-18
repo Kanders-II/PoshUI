@@ -63,12 +63,26 @@ namespace Launcher.Services
             ApplyBrushSlot(dict, map, "ContentBackground", new[] { "ContentBackgroundBrush", "BackgroundBrush" });
             ApplyBrushSlot(dict, map, "CardBackground", new[] { "CardBackgroundBrush", "ChartBackgroundBrush" });
 
+            // The Fluent look draws its accent from its own keys (accent buttons, toggles, checks, the nav pill): a
+            // custom AccentColor recolours them too, with hover/pressed shades and text that reads on the fill.
+            bool fluent = Launcher.Controls.CanvasLook.Fluent;
+            if (fluent && map.ContainsKey("AccentColor"))
+            {
+                Color a = ParseColor(map["AccentColor"]);
+                bool lightFill = (0.2126 * a.R + 0.7152 * a.G + 0.0722 * a.B) / 255.0 > 0.55;
+                ApplyBrushDirect(dict, map["AccentColor"], new[] { "FluentAccentBrush", "SidebarCurrentPillBrush", "FluentAccentTextBrush", "InfoBrush" });
+                ApplyBrushDirect(dict, ColorToHex(lightFill ? DarkenColor(a, 0.10) : LightenColor(a, 0.10)), new[] { "FluentAccentHoverBrush" });
+                ApplyBrushDirect(dict, ColorToHex(lightFill ? DarkenColor(a, 0.20) : LightenColor(a, 0.20)), new[] { "FluentAccentPressedBrush" });
+                ApplyBrushDirect(dict, lightFill ? "#000000" : "#FFFFFF", new[] { "FluentOnAccentBrush" });
+                dict["AccentColor"] = a;
+            }
+
             // Sidebar
             ApplyBrushSlot(dict, map, "SidebarBackground", new[] { "SidebarBackgroundBrush" });
             ApplyBrushSlot(dict, map, "SidebarText", new[] { "SidebarTextBrush" });
             ApplyBrushSlot(dict, map, "SidebarHighlight", new[] { "SidebarHighlightBrush" });
-            // Default SidebarHighlight to AccentColor if not specified
-            if (!map.ContainsKey("SidebarHighlight") && map.ContainsKey("AccentColor"))
+            // Default SidebarHighlight to AccentColor if not specified (Fluent marks the current page with the pill instead)
+            if (!fluent && !map.ContainsKey("SidebarHighlight") && map.ContainsKey("AccentColor"))
                 ApplyBrushDirect(dict, map["AccentColor"], new[] { "SidebarHighlightBrush" });
 
             // Text brushes
@@ -78,13 +92,13 @@ namespace Launcher.Services
             // Button brushes
             ApplyBrushSlot(dict, map, "ButtonBackground", new[] { "ButtonBackgroundBrush" });
             ApplyBrushSlot(dict, map, "ButtonForeground", new[] { "ButtonForegroundBrush" });
-            // Default ButtonBackground to AccentColor if not specified
-            if (!map.ContainsKey("ButtonBackground") && map.ContainsKey("AccentColor"))
+            // Default ButtonBackground to AccentColor if not specified (not in Fluent: there it is the neutral control fill)
+            if (!fluent && !map.ContainsKey("ButtonBackground") && map.ContainsKey("AccentColor"))
                 ApplyBrushDirect(dict, map["AccentColor"], new[] { "ButtonBackgroundBrush" });
             // Default ButtonHover/Pressed to accent shades
-            if (map.ContainsKey("AccentDark"))
+            if (!fluent && map.ContainsKey("AccentDark"))
                 ApplyBrushDirect(dict, map["AccentDark"], new[] { "ButtonHoverBrush" });
-            if (map.ContainsKey("AccentDarker"))
+            if (!fluent && map.ContainsKey("AccentDarker"))
                 ApplyBrushDirect(dict, map["AccentDarker"], new[] { "ButtonPressedBrush" });
 
             // Input controls
@@ -140,6 +154,13 @@ namespace Launcher.Services
                     dict["ThemeCornerRadius"] = new CornerRadius(cr);
                 }
             }
+
+            // Any other key ending in "Brush" is a resource key as it is (e.g. FluentControlFillBrush): the escape hatch
+            // for keys no friendly slot covers. Applied last, so a key named outright wins over one a friendly slot derived
+            // (SidebarCurrentPillBrush over the pill AccentColor sets).
+            foreach (var kvp in map)
+                if (kvp.Key.EndsWith("Brush", StringComparison.OrdinalIgnoreCase))
+                    ApplyBrushDirect(dict, kvp.Value, new[] { kvp.Key });
 
             LoggingService.Info(string.Format("ThemeBuilder: Built ResourceDictionary with {0} override slots", map.Count), component: "ThemeBuilder");
             return dict;

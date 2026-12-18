@@ -15,8 +15,19 @@ function Get-UICanvasValue {
     if (-not $script:_AuthorEval) { Write-Warning "Get-UICanvasValue runs only inside a canvas action (in the running app)." }
 }
 function Show-UICanvasPage {
-    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)]$Page)
+    [CmdletBinding()] param([Parameter(Position = 0)]$Page, [switch]$Back)
     if (-not $script:_AuthorEval) { Write-Warning "Show-UICanvasPage runs only inside a canvas action (in the running app)." }
+}
+# A short text on a page's navigation item - a count, or a word. No -Value (or an empty one) removes it.
+function Set-UICanvasPageBadge {
+    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][string]$Page, [Parameter(Position = 1)]$Value,
+        [ValidateSet('Accent', 'Success', 'Warning', 'Error')][string]$Severity = 'Accent')
+    if (-not $script:_AuthorEval) { Write-Warning "Set-UICanvasPageBadge runs only inside a canvas action (in the running app)." }
+}
+# One line under the page, shown while it has text. No -Text (or an empty one) hides it.
+function Set-UICanvasStatus {
+    [CmdletBinding()] param([Parameter(Position = 0)][string]$Text, [ValidateSet('Info', 'Success', 'Warning', 'Error')][string]$Severity = 'Info')
+    if (-not $script:_AuthorEval) { Write-Warning "Set-UICanvasStatus runs only inside a canvas action (in the running app)." }
 }
 function Submit-UICanvas {
     [CmdletBinding()] param()
@@ -120,3 +131,34 @@ function Get-UICanvasTheme {
     [CmdletBinding()] param()
     if (-not $script:_AuthorEval) { Write-Warning "Get-UICanvasTheme runs only inside a canvas action (in the running app)." }
 }
+
+# Project mode (a page's own script, see Show-PoshUIProject). Runtime only, like the rest of this file.
+function Register-UIAction {
+    <#
+    .SYNOPSIS
+    In a project page's script: runs a script when a named element of the page raises an event.
+    .DESCRIPTION
+    Register-UIAction Save { ... }             the element's own event: a click for a button, a change for an input,
+                                               a selection for a list
+    Register-UIAction NameBox KeyDown { ... }  any event of the element, by its WPF name
+    The script sees $UIEvent: Name, Event, Value (the element's value), Args (the event's arguments), Page.
+    An event that fires again before its script has started runs the script once, not once per event.
+    #>
+    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)][string]$Name, [Parameter(Position = 1)][Alias('Event')]$EventName, [Parameter(Position = 2)][scriptblock]$Script)
+    if (-not $script:_AuthorEval) { Write-Warning "Register-UIAction runs only inside the running app (a project page's script)." }
+}
+function Register-UIPageLoaded {
+    <#
+    .SYNOPSIS
+    In a project page's script: runs a script every time the page is shown. A page is built again on each visit, so
+    this is where it fills its lists. Outside a page script, name the page first: Register-UIPageLoaded Home { ... }.
+    #>
+    [CmdletBinding()] param([Parameter(Mandatory, Position = 0)]$Page, [Parameter(Position = 1)][scriptblock]$Script)
+    if (-not $script:_AuthorEval) { Write-Warning "Register-UIPageLoaded runs only inside the running app (a project page's script)." }
+}
+# Short names for page scripts.
+Set-Alias -Name Get-UIValue -Value Get-UICanvasValue
+Set-Alias -Name Set-UIValue -Value Set-UICanvasValue
+Set-Alias -Name Set-UIProperty -Value Set-UICanvasProperty
+Set-Alias -Name Show-UIPage -Value Show-UICanvasPage
+Set-Alias -Name Start-UIAsync -Value Start-UICanvasAsync

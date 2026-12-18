@@ -17,8 +17,8 @@ $result = Show-PoshUICanvas        # launches PoshUI.exe; returns collected valu
 ## App & pages
 | Cmdlet | Key params |
 |---|---|
-| `New-PoshUICanvas` | `-Title -Theme Light/Dark/Auto -Navigation None/Sidebar/Compact/Top -Width -Height -MinWidth -MinHeight` |
-| `Add-UICanvasPage` | `-Title -Icon -Layout Canvas/Dock/Grid/VStack/HStack/Wrap -Columns -ColumnWidths -Spacing -Padding` |
+| `New-PoshUICanvas` | `-Title -Theme Light/Dark/Auto -Look Classic/Fluent -Navigation None/Sidebar/Compact/Top -Width -Height -MinWidth -MinHeight` |
+| `Add-UICanvasPage` | `-Title -Icon -Layout Canvas/Dock/Grid/VStack/HStack/Wrap -Columns -ColumnWidths -Spacing -Padding`, `-Hidden -Parent <page>` for a detail page kept out of the navigation |
 | `Set-UITheme` | `@{ slot = '#hex' }` (+ `-Light/-Dark` per-mode), see Theming |
 | `Show-PoshUICanvas` | `-NoWait` (returns process) — otherwise returns the result object. Inside an app launcher it opens the window in-process |
 | `New-PoshUIApp` | `-Config MyApp.app.json -Destination <folder> [-StampIcon [-Sign]]` — makes `MyApp.exe`, see Delivery |
@@ -36,7 +36,7 @@ Containers (`Add-UICanvasCard`, `Add-UICanvasPanel`) take the same `-Layout/-Col
 **Input:** `TextBox, MultiLine, Password, Number, NumberBox, Dropdown, ListBox, RadioGroup, Checkbox, Toggle, Slider, DatePicker, TimePicker, Rating, ColorPicker, RichEdit`
 **Display:** `Label, Icon, Badge, Banner, ProgressBar, ProgressRing, Console, Image, Hyperlink, Separator`
 **Buttons:** `Button (-Style Standard/Primary/Accent/Secondary/Subtle/Gradient, -Icon, -NavigateTo), DropDownButton`
-**Containers:** `Card, Panel, Expander, Tabs/Tab, Viewbox` (+ `GridSplitter` for resizable panes)
+**Containers:** `Card, Panel, Expander, Tabs/Tab, Carousel, Viewbox` (+ `GridSplitter` for resizable panes)
 **Chrome:** `Toolbar, Footer, Menu` (nested menu bar — see Layout / chrome controls below)
 **Data:** `DataGrid (-Columns -Items/-BindItems -OnChange; -Properties @{ SelectionMode='Multiple' }), TreeView, Repeater`
 **Dashboard cards:** `MetricCard (-Caption -Value -Trend Up/Down/Stable -Delta), ChartCard (-Labels -Values), StatusCard (-Items 'Label|State'), TableCard (-Columns -Rows), ScriptCard (off-gate runner)`
@@ -56,11 +56,20 @@ Add-UICanvasCard -Properties @{ BackgroundImage='C:\bg.png'; BackgroundStretch='
 ```
 Any card/panel/row composes images directly (drop an `Add-UICanvasImage` inside `-Children`).
 
+More card, panel and picture options, all `-Properties` keys:
+- `GradientFrom` + `GradientTo` (and `GradientAngle` in degrees: 0 = left to right, 90 = top to bottom, default 45) give a card or panel a two-colour gradient background.
+- `BackgroundOpacity` below 1 lays the `BackgroundImage` over the card's own colour or gradient.
+- `ClipContent = $true` cuts a card's content to its rounded corners (use with `-Padding 0` for a picture that runs to the edge).
+- `CornerRadius` on `Add-UICanvasImage` rounds the picture; half its size or more gives a circle.
+- `TextTrimming = 'CharacterEllipsis'` (or `'WordEllipsis'`) on a label ends text that does not fit in an ellipsis; pair it with `TextWrapping = 'NoWrap'` for one line. DataGrid cells with `-Columns` do this by themselves.
+
 ## Runtime (inside `-Action`/`-OnChange`/`-Refresh` scripts)
 Run **in-app** via injected cmdlets (the engine hosts a STA runspace):
 - `Set-UICanvasValue -Name x -Value v` / `Get-UICanvasValue -Name x`
 - `Set-UICanvasProperty -Name x -Property <p> -Value v` — `Visible, Enabled, Value, Label/Text, AppendLine, Clear, Background, Foreground, Source, BackgroundImage, Spin, X/Y/Width/Height/Opacity`
-- `Show-UICanvasPage 'Title'` (or index / `Next`/`Prev`) — navigation; **values persist across pages**
+- `Show-UICanvasPage 'Title'` (or index / `Next`/`Prev`) — navigation; **values persist across pages**. `Show-UICanvasPage -Back` returns to the page shown before (the Fluent look also has a Back button in the title bar)
+- `Set-UICanvasPageBadge -Page 'Title' [-Value <text>] [-Severity Accent|Success|Warning|Error]` - a count or word on a page's navigation item; no value removes it
+- `Set-UICanvasStatus [-Text <s>] [-Severity Info|Success|Warning|Error]` - one line under the page; no text hides it
 - `Submit-UICanvas` — collect values → `result.json` → close window
 
 The triggering button is **disabled while its action runs** (busy state). On window close the runtime
@@ -151,6 +160,16 @@ Switch at runtime, in place (no restart, values kept): `Set-UICanvasTheme Light|
 Every theme brush is live, so cards and text follow the title-bar toggle on the open page. An app written in one
 palette can recolour its own hex colours in the other theme with `Set-UITheme -ColorMap @{ darkHex = lightHex }
 -ColorMapMode Light` (glows hidden there unless `-KeepGlow`).
+
+**The Fluent look.** `New-PoshUICanvas -Look Fluent` draws the window, the navigation and the controls the
+Windows 11 way: the Windows 11 light and dark colours, the user's Windows accent colour, Segoe UI Variable, and
+Mica behind the window on Windows 11 22H2 or later. `-Look Classic` is the default and is unchanged. `Set-UITheme`
+is optional in the Fluent look; `AccentColor` sets your own accent, `-Light`/`-Dark` sets give your own colours per mode, and
+a key ending in `Brush` (for example `FluentControlFillBrush`) is applied as a resource key in either look.
+
+**Theme keys as colours.** Anywhere a control takes a colour, a theme key in braces follows the theme with no
+hex of your own: `-Foreground '{SuccessBrush}'`, a chart series `-Foreground '{ErrorBrush}'`, a gradient end
+`GradientFrom = '{PrimaryBrush}'`. Details in [05 - Theming](./agent/05-theming.md#the-fluent-look).
 
 ## Delivery
 `New-PoshUIApp` copies PoshUI.exe (byte for byte, signature intact) to `MyApp.exe` beside a `MyApp.app.json`
@@ -251,6 +270,15 @@ Add-UICanvasTabs -Name t [-SelectedIndex 0] [-OnChange { }] -Children {
     Add-UICanvasTab 'Details' -Children { ... }
 }
 
+# Carousel: one slide at a time; each direct child is a slide. Value = index of the slide on show.
+# Arrows show on hover, dots underneath; Left/Right (Up/Down with -Vertical) move it when it has the focus.
+# -AutoAdvance is in seconds (at least 1); it waits while the pointer or focus is on the carousel.
+Add-UICanvasCarousel -Name c [-SelectedIndex 0] [-AutoAdvance 6] [-NoLoop] [-Vertical] [-HidePips] [-HideArrows] `
+    [-Transition Slide|Fade|Entrance|DrillIn|None] [-OnChange { }] -Children {
+    Add-UICanvasCard -Children { ... }      # slide 1
+    Add-UICanvasCard -Children { ... }      # slide 2
+}
+
 # Menu bar. Nested -Items; a leaf's Action fires on click; Text '-' is a separator.
 Add-UICanvasMenu -Items @(
     @{ Text = 'File'; Items = @(
@@ -335,6 +363,7 @@ Implicit: progress bars **tween** to new values; pages **fade in** when shown.
 - **HoverScale:** `-Properties @{ HoverScale=1.04; HoverScaleMs=150 }` — animated centred zoom on a card/panel. Unlike
   `HoverBackground` (which captures its brush at build time) it composes safely with a runtime `Background` swap.
 - **Spin:** `Set-UICanvasProperty <name> Spin $true` rotates any icon/image continuously; `$false` stops it.
+- **Carousel:** `Add-UICanvasCarousel -Transition Slide|Fade|Entrance|DrillIn|None` sets how slides change.
 
 ### Beyond the knobs: Storyboards in a XAML island
 `Set-UICanvasAnimate` is those five properties only — no rotation, scale, colour, blur or clip, and **nothing that

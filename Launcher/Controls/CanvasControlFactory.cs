@@ -81,6 +81,17 @@ namespace Launcher.Controls
                 return cc;
             }
 
+            // Carousel: each child is a slide and one shows at a time, so - like Tabs - it is handled before the
+            // generic container path. The control's value is the index of the slide on show.
+            if (type == "Carousel" || type == "FlipView")
+            {
+                cc.Element = BuildCarousel(c, cc, onEvent);
+                ApplyCommonStyle(c, cc.Element);
+                Position(cc.Element, c);
+                ApplyAccessibility(cc.Element, c);
+                return cc;
+            }
+
             if (IsContainerType(type))
             {
                 string layout = ContainerLayout(type, c);
@@ -300,6 +311,30 @@ namespace Launcher.Controls
         /// Accent button) keeps it, and per-control Properties (applied later) still win.</summary>
         private static void ApplyThemeDefaults(FrameworkElement el)
         {
+            // -Look Fluent: the inputs that carry no style of their own get the Fluent template for their kind
+            // (Assets\FluentLook.xaml). A read-only text box is a selectable label or a console, not an input.
+            // "No style" means none set in code: an implicit style from the base theme (DarkTheme.xaml styles ListBox) may
+            // already be resolved by now - adding items resolves it - and must not keep the Fluent template away.
+            if (CanvasLook.Fluent && el is Control fc && fc.ReadLocalValue(FrameworkElement.StyleProperty) == DependencyProperty.UnsetValue)
+            {
+                string fk = null;
+                if (el is PasswordBox) fk = "FluentPasswordBoxStyle";
+                else if (el is TextBox tbx && !tbx.IsReadOnly) fk = "FluentTextBoxStyle";
+                else if (el is RadioButton) fk = "FluentRadioButtonStyle";
+                else if (el is CheckBox) fk = "FluentCheckBoxStyle";
+                else if (el is Slider sld && sld.Orientation == Orientation.Horizontal) fk = "FluentSliderStyle";
+                else if (el is ListBox) fk = "FluentListBoxStyle";
+                else if (el is TreeView) fk = "FluentTreeViewStyle";
+                else if (el is Expander) fk = "FluentExpanderStyle";
+                else if (el is Separator) fk = "FluentSeparatorStyle";
+                var fs = fk == null ? null : FluentStyle(fk);
+                if (fs != null)
+                {
+                    fc.Style = fs;
+                    if (el is ListBox || el is TreeView) ApplyThinScrollBars(fc);
+                    return;
+                }
+            }
             // Controls that carry an explicit Style (e.g. our templated buttons / combobox) are fully
             // self-described; applying local brush defaults here would clobber the style's triggers.
             var styled = el as Control;
@@ -562,6 +597,11 @@ namespace Launcher.Controls
                         }
 
                         var t = new TextBlock { Text = labelText, TextWrapping = LabelWrapping(c) };
+                        // -Properties @{ TextTrimming = 'CharacterEllipsis' } (or 'WordEllipsis'): text that does
+                        // not fit ends in an ellipsis instead of being cut mid-letter. Pair it with
+                        // TextWrapping = 'NoWrap' for a one-line label.
+                        TextTrimming trim;
+                        if (Enum.TryParse((PStr(c, "TextTrimming") ?? "").Trim(), true, out trim)) t.TextTrimming = trim;
                         ApplyText(c, t);
                         return t;
                     }
@@ -616,6 +656,9 @@ namespace Launcher.Controls
                 case "ListBox":
                     {
                         var lb = new ListBox();
+                        string lbMode = PStr(c, "SelectionMode");
+                        if (string.Equals(lbMode, "Multiple", StringComparison.OrdinalIgnoreCase) || string.Equals(lbMode, "Extended", StringComparison.OrdinalIgnoreCase))
+                            return BuildMultiListBox(c, name, onEvent, cc, lb);
                         var lbIcons = PStrList(c, "ItemIcons");
                         if (lbIcons.Count > 0 && c.Choices != null)   // per-item icons
                         {
@@ -641,7 +684,12 @@ namespace Launcher.Controls
                         string group = "rg_" + (string.IsNullOrEmpty(name) ? Guid.NewGuid().ToString("N") : name);
                         if (c.Choices != null)
                             foreach (var ch in c.Choices)
-                                panel.Children.Add(new RadioButton { Content = ch, GroupName = group, IsChecked = ch == Str(c.Default), Margin = new Thickness(0, 2, 8, 2) });
+                            {
+                                var rb = new RadioButton { Content = ch, GroupName = group, IsChecked = ch == Str(c.Default), Margin = new Thickness(0, 2, 8, 2) };
+                                var rbs = CanvasLook.Fluent ? FluentStyle("FluentRadioButtonStyle") : null;
+                                if (rbs != null) { rb.Style = rbs; rb.Margin = new Thickness(0, 4, 20, 4); }
+                                panel.Children.Add(rb);
+                            }
                         return panel;
                     }
                 case "Checkbox":
@@ -656,7 +704,12 @@ namespace Launcher.Controls
                     }
                 case "Toggle":
                 case "ToggleSwitch":
-                    return new CheckBox { Content = Str(c.Label) ?? "", IsChecked = AsBool(c.Default) };
+                    {
+                        var sw = new CheckBox { Content = Str(c.Label) ?? "", IsChecked = AsBool(c.Default) };
+                        var swStyle = CanvasLook.Fluent ? FluentStyle("FluentToggleSwitchStyle") : null;   // a switch, not a box, in the Fluent look
+                        if (swStyle != null) sw.Style = swStyle;
+                        return sw;
+                    }
                 case "Rating":
                     return BuildRating(c, name, onEvent, cc);
                 case "ColorPicker":
@@ -689,6 +742,11 @@ namespace Launcher.Controls
                         var pbar = new ProgressBar { Minimum = PDbl(c, "Minimum", 0), Maximum = PDbl(c, "Maximum", 100), Value = AsDbl(c.Default, 0), Height = c.Height > 0 ? c.Height : 6 };
                         string fillCol = PStr(c, "Foreground") ?? PStr(c, "Fill");
                         if (!string.IsNullOrEmpty(fillCol)) pbar.Foreground = Brush(fillCol);
+                        if (CanvasLook.Fluent)
+                        {
+                            var pst = FluentStyle("FluentProgressBarStyle"); if (pst != null) pbar.Style = pst;
+                            if (string.IsNullOrEmpty(fillCol)) pbar.SetResourceReference(Control.ForegroundProperty, "FluentAccentBrush");
+                        }
                         return pbar;   // -Glow is applied generally in ApplyGlow (works on any control)
                     }
                 case "Console":
@@ -757,6 +815,20 @@ namespace Launcher.Controls
                         var img = new Image { Stretch = ParseStretch(PStr(c, "Stretch")) };
                         var bs = MakeImageSource(Str(c.Default));
                         if (bs != null) img.Source = bs;
+                        // -Properties @{ CornerRadius = 12 }: rounded corners (a radius of half the size or more gives a circle).
+                        double imgRadius = PDbl(c, "CornerRadius", 0);
+                        if (imgRadius > 0)
+                            img.SizeChanged += (s, e) =>
+                            {
+                                // The space the picture is given, not the size it draws at: with Stretch = UniformToFill it
+                                // draws larger than its space and layout cuts off the overflow, which would leave the far corners square.
+                                var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(img);
+                                double cw = Math.Min(img.ActualWidth, Math.Max(0, slot.Width - img.Margin.Left - img.Margin.Right));
+                                double ch = Math.Min(img.ActualHeight, Math.Max(0, slot.Height - img.Margin.Top - img.Margin.Bottom));
+                                if (!double.IsNaN(img.Width)) cw = Math.Min(cw, img.Width);
+                                if (!double.IsNaN(img.Height)) ch = Math.Min(ch, img.Height);
+                                img.Clip = new RectangleGeometry(new Rect(0, 0, cw, ch), imgRadius, imgRadius);
+                            };
                         return img;
                     }
                 case "Hyperlink":
@@ -778,6 +850,17 @@ namespace Launcher.Controls
                         var linkFg = Brush(PStr(c, "Foreground"));
                         if (linkFg != null) link.Foreground = linkFg;
                         if (PStr(c, "Underline") == "false") link.TextDecorations = null;
+                        if (CanvasLook.Fluent)
+                        {
+                            // WinUI's HyperlinkButton: accent text, underlined only under the pointer.
+                            if (linkFg == null) link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "FluentAccentTextBrush");
+                            link.TextDecorations = null;
+                            if (PStr(c, "Underline") != "false")
+                            {
+                                link.MouseEnter += (s, e) => link.TextDecorations = TextDecorations.Underline;
+                                link.MouseLeave += (s, e) => link.TextDecorations = null;
+                            }
+                        }
 
                         // Optional glow, and an optional colour/glow swap on hover. WPF gives a
                         // Hyperlink no hover affordance beyond the cursor, which is too subtle on a
@@ -964,6 +1047,16 @@ namespace Launcher.Controls
                 b.Content = label;
             }
 
+            // Fluent: the label and icon take the button's own colour (dark text on the accent fill, grey when
+            // pressed). The app-wide TextBlock style would otherwise win over what the template passes down.
+            if (CanvasLook.Fluent && !gradient)
+            {
+                if (b.Content is string s) b.Content = new TextBlock { Text = s, VerticalAlignment = VerticalAlignment.Center };
+                var parts = b.Content is Panel pnl ? (System.Collections.IEnumerable)pnl.Children : new object[] { b.Content };
+                foreach (var part in parts)
+                    if (part is TextBlock ptb) ptb.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { Source = b });
+            }
+
             string ca = PStr(c, "ContentAlign");   // left/center/right — e.g. nav rails want Left
             if (!string.IsNullOrEmpty(ca)) b.HorizontalContentAlignment = ParseHAlign(ca);
 
@@ -986,12 +1079,17 @@ namespace Launcher.Controls
             }
             var fgOv = PStr(c, "Foreground");
             var bgOv = PStr(c, "Background");
+            // The Fluent look: WinUI's status fills and status text colours, which follow light and dark.
+            Brush fgB = fgOv != null ? Brush(fgOv) : StatusBrush(fg);
+            Brush bgB = bgOv != null ? Brush(bgOv)
+                : CanvasLook.Fluent ? ThemeBrush(fg == "#34D399" ? "FluentSuccessBgBrush" : fg == "#FBBF24" ? "FluentWarningBgBrush" : fg == "#F87171" ? "FluentErrorBgBrush" : "FluentNeutralBgBrush", bg)
+                : Brush(bg);
             var label = new TextBlock
             {
                 Text = Str(c.Label) ?? Str(c.Default) ?? "",
-                FontSize = PDbl(c, "FontSize", 11),
+                FontSize = PDbl(c, "FontSize", CanvasLook.Fluent ? 12 : 11),
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Brush(fgOv ?? fg),
+                Foreground = fgB,
                 TextAlignment = TextAlignment.Center
             };
             // Optional leading icon (glyph or PNG).
@@ -1000,7 +1098,7 @@ namespace Launcher.Controls
             if (!string.IsNullOrEmpty(badgeIcon))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
-                var ic = BuildIconElement(badgeIcon, PDbl(c, "FontSize", 11) + 2, Brush(fgOv ?? fg));
+                var ic = BuildIconElement(badgeIcon, PDbl(c, "FontSize", 11) + 2, fgB);
                 ic.Margin = new Thickness(0, 0, 5, 0);
                 row.Children.Add(ic);
                 row.Children.Add(label);
@@ -1008,7 +1106,7 @@ namespace Launcher.Controls
             }
             var border = new Border
             {
-                Background = Brush(bgOv ?? bg),
+                Background = bgB,
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 3, 10, 3),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -1019,9 +1117,48 @@ namespace Launcher.Controls
             return border;
         }
 
+        /// <summary>The Fluent look's banner: WinUI's InfoBar - a soft status fill, the status glyph on the left,
+        /// the title in bold and the message beside it, all in the theme's text colours.</summary>
+        private static FrameworkElement BuildFluentInfoBar(UIControlJson c, string sev)
+        {
+            string kind = sev == "success" ? "Success" : sev == "warning" ? "Warning" : sev == "error" ? "Error" : "Info";
+            string glyph = kind == "Success" ? "" : kind == "Warning" ? "" : kind == "Error" ? "" : "";
+            string iconKey = kind == "Success" ? "SuccessBrush" : kind == "Warning" ? "WarningBrush" : kind == "Error" ? "ErrorBrush" : "FluentAccentTextBrush";
+            var row = new DockPanel { LastChildFill = true };
+            string bIcon = PStr(c, "Icon");
+            FrameworkElement ic = !string.IsNullOrEmpty(bIcon)
+                ? BuildIconElement(bIcon, PDbl(c, "IconSize", 16), ThemeBrush(iconKey, "#60CDFF"))
+                : new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 16, Foreground = ThemeBrush(iconKey, "#60CDFF") };
+            ic.VerticalAlignment = VerticalAlignment.Top;
+            ic.Margin = new Thickness(0, 2, 13, 0);
+            DockPanel.SetDock(ic, Dock.Left);
+            row.Children.Add(ic);
+            string hero = PStr(c, "Image");
+            if (!string.IsNullOrEmpty(hero))
+            {
+                var him = new Image { Stretch = Stretch.Uniform, Width = PDbl(c, "ImageWidth", 72), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                var hs = MakeImageSource(hero);
+                if (hs != null) him.Source = hs;
+                DockPanel.SetDock(him, Dock.Right);
+                row.Children.Add(him);
+            }
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "BodyForegroundBrush");
+            var title = Str(c.Label);
+            if (!string.IsNullOrEmpty(title)) text.Inlines.Add(new Run(title) { FontWeight = FontWeights.SemiBold });
+            var msg = Str(c.Default);
+            if (!string.IsNullOrEmpty(msg)) text.Inlines.Add(new Run((string.IsNullOrEmpty(title) ? "" : "   ") + msg));
+            row.Children.Add(text);
+            var bar = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(15, 13, 15, 13), Margin = new Thickness(0, 0, 0, 4), Child = row };
+            bar.Background = ThemeBrush("Fluent" + kind + "BgBrush", "#2E2E2E");
+            bar.BorderBrush = ThemeBrush("FluentCardStrokeBrush", "#1C1C1C");
+            return bar;
+        }
+
         private static FrameworkElement BuildBanner(UIControlJson c)
         {
             string sev = (PStr(c, "Severity") ?? "Informational").ToLowerInvariant();
+            if (CanvasLook.Fluent) return BuildFluentInfoBar(c, sev);
             string bg = sev == "success" ? "#14322A" : sev == "warning" ? "#3A2E14" : sev == "error" ? "#3A1E1E" : "#16203A";
             string fg = sev == "success" ? "#34D399" : sev == "warning" ? "#FBBF24" : sev == "error" ? "#F87171" : "#93C5FD";
             var stack = new StackPanel();
@@ -1067,6 +1204,12 @@ namespace Launcher.Controls
                 {
                     stars[i].Text = "";                            // FavoriteStarFill (filled) glyph
                     stars[i].Foreground = i < sel ? Brush("#FBBF24") : Brush("#475569");
+                    if (CanvasLook.Fluent)
+                    {
+                        // WinUI's rating: filled accent stars, then outlined ones in the secondary text colour.
+                        stars[i].Text = i < sel ? "" : "";
+                        stars[i].SetResourceReference(TextBlock.ForegroundProperty, i < sel ? "FluentAccentTextBrush" : "SecondaryForegroundBrush");
+                    }
                 }
             };
             for (int i = 0; i < maxStars; i++)
@@ -1092,11 +1235,15 @@ namespace Launcher.Controls
             System.Action<string> render = sel =>
             {
                 foreach (var b in swatches)
-                    b.BorderBrush = string.Equals((string)b.Tag, sel, StringComparison.OrdinalIgnoreCase) ? Brush("#FFFFFF") : Brush("#1E2942");
+                {
+                    bool on = string.Equals((string)b.Tag, sel, StringComparison.OrdinalIgnoreCase);
+                    if (CanvasLook.Fluent) b.SetResourceReference(Border.BorderBrushProperty, on ? "BodyForegroundBrush" : "FluentControlStrokeBrush");
+                    else b.BorderBrush = on ? Brush("#FFFFFF") : Brush("#1E2942");
+                }
             };
             foreach (var col in colors)
             {
-                var b = new Border { Width = 26, Height = 26, Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(5), Background = Brush(col), BorderThickness = new Thickness(2), Tag = col, Cursor = System.Windows.Input.Cursors.Hand };
+                var b = new Border { Width = 26, Height = 26, Margin = new Thickness(0, 0, 6, 6), CornerRadius = new CornerRadius(CanvasLook.Fluent ? 4 : 5), Background = Brush(col), BorderThickness = new Thickness(2), Tag = col, Cursor = System.Windows.Input.Cursors.Hand };
                 b.MouseLeftButtonUp += (s, e) => { current = col; render(current); if (onEvent != null) onEvent(name, "ValueChanged"); };
                 swatches.Add(b); wrap.Children.Add(b);
             }
@@ -1135,14 +1282,17 @@ namespace Launcher.Controls
             var v = new StackPanel();
             string caption = Str(c.Label) ?? PStr(c, "Caption");
             if (!string.IsNullOrEmpty(caption))
-                v.Children.Add(new TextBlock { Text = caption.ToUpperInvariant(), FontSize = 12, Foreground = Brush("#94A3B8"), Margin = new Thickness(0, 0, 0, 6) });
+                v.Children.Add(CanvasLook.Fluent
+                    ? new TextBlock { Text = caption, FontSize = 14, Foreground = TextSecondaryBrush(), Margin = new Thickness(0, 0, 0, 4) }   // sentence case, as WinUI writes it
+                    : new TextBlock { Text = caption.ToUpperInvariant(), FontSize = 12, Foreground = Brush("#94A3B8"), Margin = new Thickness(0, 0, 0, 6) });
             var valueText = new TextBlock
             {
                 Text = Str(c.Default) ?? PStr(c, "Value") ?? "—",
-                FontSize = PDbl(c, "FontSize", 30),
-                FontWeight = FontWeights.Bold,
+                FontSize = PDbl(c, "FontSize", CanvasLook.Fluent ? 28 : 30),
+                FontWeight = CanvasLook.Fluent ? FontWeights.SemiBold : FontWeights.Bold,
                 Foreground = Brush(PStr(c, "Foreground")) ?? TextPrimaryBrush()
             };
+            if (CanvasLook.Fluent) valueText.FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
             v.Children.Add(valueText);
             if (cc != null) { cc.GetValue = () => valueText.Text; cc.SetValue = x => valueText.Text = Str(x) ?? "—"; }   // live -Refresh
             string trend = (PStr(c, "Trend") ?? "").ToLowerInvariant();
@@ -1152,8 +1302,8 @@ namespace Launcher.Controls
                 string glyph = trend == "up" ? "" : trend == "down" ? "" : "";   // up / down / dash
                 string col = trend == "up" ? "#34D399" : trend == "down" ? "#F87171" : "#94A3B8";
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-                row.Children.Add(new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 13, Foreground = Brush(col), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(new TextBlock { Text = delta ?? "", FontSize = 13, Foreground = Brush(col), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 13, Foreground = StatusBrush(col), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = delta ?? "", FontSize = 13, Foreground = StatusBrush(col), VerticalAlignment = VerticalAlignment.Center });
                 v.Children.Add(row);
             }
             return CardShell(c, v);
@@ -1173,11 +1323,11 @@ namespace Launcher.Controls
                 if (p > 0) { lbl = item.Substring(0, p).Trim(); st = item.Substring(p + 1).Trim(); }
                 string col = StateColor(st);
                 var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = true };
-                var dot = new Ellipse { Width = 9, Height = 9, Fill = Brush(col), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+                var dot = new Ellipse { Width = 9, Height = 9, Fill = StatusBrush(col), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
                 DockPanel.SetDock(dot, Dock.Left); row.Children.Add(dot);
-                var stTxt = new TextBlock { Text = st, Foreground = Brush(col), FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+                var stTxt = new TextBlock { Text = st, Foreground = StatusBrush(col), FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(stTxt, Dock.Right); row.Children.Add(stTxt);
-                row.Children.Add(new TextBlock { Text = lbl, Foreground = Brush("#C7D2FE"), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = lbl, Foreground = Look("BodyForegroundBrush", "#FFFFFF", "#C7D2FE"), VerticalAlignment = VerticalAlignment.Center });
                 v.Children.Add(row);
             }
             return CardShell(c, v);
@@ -1199,7 +1349,7 @@ namespace Launcher.Controls
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 for (int i = 0; i < cols.Count; i++)
                 {
-                    var t = new TextBlock { Text = cols[i], FontWeight = FontWeights.SemiBold, Foreground = Brush("#94A3B8"), FontSize = 12, Margin = new Thickness(0, 0, 12, 6) };
+                    var t = new TextBlock { Text = cols[i], FontWeight = FontWeights.SemiBold, Foreground = Look("SecondaryForegroundBrush", "#C5C5C5", "#94A3B8"), FontSize = 12, Margin = new Thickness(0, 0, 12, 6) };
                     Grid.SetRow(t, 0); Grid.SetColumn(t, i); grid.Children.Add(t);
                 }
                 r = 1;
@@ -1215,7 +1365,7 @@ namespace Launcher.Controls
                     foreach (var cell in cells)
                     {
                         if (ci >= ncol) break;
-                        var t = new TextBlock { Text = Str(cell) ?? "", Foreground = Brush("#C7D2FE"), FontSize = 13, Margin = new Thickness(0, 0, 12, 5) };
+                        var t = new TextBlock { Text = Str(cell) ?? "", Foreground = Look("BodyForegroundBrush", "#FFFFFF", "#C7D2FE"), FontSize = 13, Margin = new Thickness(0, 0, 12, 5) };
                         Grid.SetRow(t, r); Grid.SetColumn(t, ci); grid.Children.Add(t); ci++;
                     }
                     r++;
@@ -1226,6 +1376,16 @@ namespace Launcher.Controls
 
         private sealed class ChartSeries { public string Name; public System.Windows.Media.Color Color; public List<double> Values; }
         private static readonly string[] ChartPalette = { "#6366F1", "#34D399", "#38BDF8", "#FBBF24", "#F472B6", "#A78BFA", "#F87171", "#22D3EE" };
+        /// <summary>A series colour: the palette in order, except that the Fluent look leads with the accent.</summary>
+        private static string ChartColour(int i)
+        {
+            if (i == 0 && CanvasLook.Fluent)
+            {
+                var b = System.Windows.Application.Current != null ? System.Windows.Application.Current.TryFindResource("FluentAccentBrush") as SolidColorBrush : null;
+                if (b != null) return string.Format("#{0:X2}{1:X2}{2:X2}", b.Color.R, b.Color.G, b.Color.B);
+            }
+            return ChartPalette[i % ChartPalette.Length];
+        }
 
         private static FrameworkElement BuildChartCard(UIControlJson c, CanvasControl cc)
         {
@@ -1264,6 +1424,27 @@ namespace Launcher.Controls
             render();
             outer.Children.Add(host);
 
+            // The Fluent look leads with the accent, which can differ between light and dark (a brand theme): a series
+            // that took it follows a theme switch - at once while the chart is on screen, or when its page shows again.
+            if (CanvasLook.Fluent && PStr(c, "Foreground") == null)
+            {
+                Color accentAtBuild = ParseColor(ChartColour(0));
+                var followers = seriesList.Where(s => s.Color == accentAtBuild).ToList();
+                if (followers.Count > 0)
+                {
+                    Action follow = () =>
+                    {
+                        var now = ParseColor(ChartColour(0));
+                        if (followers.TrueForAll(s => s.Color == now)) return;
+                        foreach (var s in followers) s.Color = now;
+                        render();
+                    };
+                    Action<bool> onTheme = isLight => host.Dispatcher.BeginInvoke(follow, DispatcherPriority.Background);
+                    host.Loaded += (s, e) => { CanvasTheme.ThemeChanged -= onTheme; CanvasTheme.ThemeChanged += onTheme; follow(); };
+                    host.Unloaded += (s, e) => CanvasTheme.ThemeChanged -= onTheme;
+                }
+            }
+
             if (cc != null)
             {
                 cc.GetValue = () => seriesList.Count > 0 ? (object)seriesList[0].Values : null;
@@ -1273,7 +1454,7 @@ namespace Launcher.Controls
                     var ds = ToDatasets(v);
                     if (ds != null && ds.Count > 0) { seriesList.Clear(); seriesList.AddRange(ds); render(); return; }
                     var nv = ToDoubleList(v);
-                    if (nv != null) { if (seriesList.Count == 0) seriesList.Add(new ChartSeries { Color = ParseColor(PStr(c, "Foreground") ?? ChartPalette[0]), Values = nv }); else seriesList[0].Values = nv; render(); }
+                    if (nv != null) { if (seriesList.Count == 0) seriesList.Add(new ChartSeries { Color = ParseColor(PStr(c, "Foreground") ?? ChartColour(0)), Values = nv }); else seriesList[0].Values = nv; render(); }
                 };
             }
             return CardShell(c, outer);
@@ -1291,7 +1472,7 @@ namespace Launcher.Controls
                 var d = item as System.Collections.IDictionary; if (d == null) return null;   // not a datasets array
                 var vals = ToDoubleList(DictVal(d, "values")) ?? new List<double>();
                 string col = Str(DictVal(d, "color")); string name = Str(DictVal(d, "name"));
-                outp.Add(new ChartSeries { Name = string.IsNullOrEmpty(name) ? null : name, Color = ParseColor(string.IsNullOrEmpty(col) ? ChartPalette[idx % ChartPalette.Length] : col), Values = vals });
+                outp.Add(new ChartSeries { Name = string.IsNullOrEmpty(name) ? null : name, Color = ParseColor(string.IsNullOrEmpty(col) ? ChartColour(idx) : col), Values = vals });
                 idx++;
             }
             return outp.Count > 0 ? outp : null;
@@ -1320,19 +1501,27 @@ namespace Launcher.Controls
                         foreach (var x in en) { double dd; if (double.TryParse(Str(x), NumberStyles.Any, CultureInfo.InvariantCulture, out dd)) vals.Add(dd); }
                     object cn; string col = d.TryGetValue("color", out cn) ? Str(cn) : null;
                     object nm; string name = d.TryGetValue("name", out nm) ? Str(nm) : null;
-                    outp.Add(new ChartSeries { Name = name, Color = ParseColor(string.IsNullOrEmpty(col) ? ChartPalette[idx % ChartPalette.Length] : col), Values = vals });
+                    outp.Add(new ChartSeries { Name = name, Color = ParseColor(string.IsNullOrEmpty(col) ? ChartColour(idx) : col), Values = vals });
                     idx++;
                 }
             }
             else
             {
-                outp.Add(new ChartSeries { Name = PStr(c, "Series"), Color = ParseColor(PStr(c, "Foreground") ?? ChartPalette[0]), Values = PDblList(c, "Values") });
+                outp.Add(new ChartSeries { Name = PStr(c, "Series"), Color = ParseColor(PStr(c, "Foreground") ?? ChartColour(0)), Values = PDblList(c, "Values") });
             }
             return outp;
         }
 
         private static System.Windows.Media.Color ParseColor(string hex)
         {
+            // A theme key in braces ('{SuccessBrush}') is that key's colour now: a chart series or a glow takes it when
+            // it is built and each time its data is set, so it follows the theme from the next repaint.
+            var key = hex == null ? null : hex.Trim();
+            if (key != null && key.Length > 2 && key[0] == '{' && key[key.Length - 1] == '}')
+            {
+                var themed = CanvasTheme.ForKey(key.Substring(1, key.Length - 2).Trim(), "#6366F1") as System.Windows.Media.SolidColorBrush;
+                if (themed != null) return themed.Color;
+            }
             try { return (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); }
             catch { return (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#6366F1"); }
         }
@@ -1374,7 +1563,7 @@ namespace Launcher.Controls
             for (int g = 0; g <= steps; g++)
             {
                 double y = chartH * ((double)g / steps);
-                plot.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, y, 0, 0), Background = Brush(g == steps ? "#2A3A5C" : "#1A2540") });
+                plot.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, y, 0, 0), Background = g == steps ? Look("FluentControlStrokeBrush", "#3A3A3A", "#2A3A5C") : Look("FluentDividerBrush", "#383838", "#1A2540") });
             }
             if (type == "line" || type == "area") plot.Children.Add(BuildLineLayer(series, labels, niceMax, chartH, type == "area", spline));
             else plot.Children.Add(BuildBarsLayer(series, labels, niceMax, chartH, n));
@@ -1387,7 +1576,7 @@ namespace Launcher.Controls
                 var spacer = new Border { Width = axisW }; DockPanel.SetDock(spacer, Dock.Left); xrow.Children.Add(spacer);
                 var lr = new Grid();
                 for (int i = 0; i < n; i++) lr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                for (int i = 0; i < labels.Count; i++) { var t = new TextBlock { Text = labels[i], FontSize = 11, Foreground = Brush("#94A3B8"), TextAlignment = TextAlignment.Center }; Grid.SetColumn(t, i); lr.Children.Add(t); }
+                for (int i = 0; i < labels.Count; i++) { var t = new TextBlock { Text = labels[i], FontSize = 11, Foreground = Look("SecondaryForegroundBrush", "#C5C5C5", "#94A3B8"), TextAlignment = TextAlignment.Center }; Grid.SetColumn(t, i); lr.Children.Add(t); }
                 xrow.Children.Add(lr);
                 body.Children.Add(xrow);
             }
@@ -1490,7 +1679,7 @@ namespace Launcher.Controls
                     for (int i = 0; i < n; i++)
                     {
                         var p = pts[i];
-                        var dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = new System.Windows.Media.SolidColorBrush(col), Stroke = Brush("#0A0E1A"), StrokeThickness = 2, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = ((labels.Count > i ? labels[i] + " · " : "") + (string.IsNullOrEmpty(ser.Name) ? "" : ser.Name + ": ") + FmtNum(vals[i])) };
+                        var dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = new System.Windows.Media.SolidColorBrush(col), Stroke = Look("CardBackgroundBrush", "#2B2B2B", "#0A0E1A"), StrokeThickness = 2, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = ((labels.Count > i ? labels[i] + " · " : "") + (string.IsNullOrEmpty(ser.Name) ? "" : ser.Name + ": ") + FmtNum(vals[i])) };
                         Canvas.SetLeft(dot, p.X - 4.5); Canvas.SetTop(dot, p.Y - 4.5);
                         var dcopy = dot;
                         dot.MouseEnter += (a, b) => dcopy.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = col, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.9 };
@@ -1534,7 +1723,7 @@ namespace Launcher.Controls
             for (int i = 0; i < values.Count && total > 0; i++)
             {
                 double sweep = 360.0 * values[i] / total;
-                var col = ParseColor(ChartPalette[i % ChartPalette.Length]);
+                var col = ParseColor(ChartColour(i));
                 double a0 = start + gap / 2, a1 = start + sweep - gap / 2;
                 if (a1 > a0)
                 {
@@ -1564,7 +1753,7 @@ namespace Launcher.Controls
             for (int i = 0; i < values.Count; i++)
             {
                 leg.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var sw = new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(3), Background = new System.Windows.Media.SolidColorBrush(ParseColor(ChartPalette[i % ChartPalette.Length])), Margin = new Thickness(0, 5, 10, 5), VerticalAlignment = VerticalAlignment.Center };
+                var sw = new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(3), Background = new System.Windows.Media.SolidColorBrush(ParseColor(ChartColour(i))), Margin = new Thickness(0, 5, 10, 5), VerticalAlignment = VerticalAlignment.Center };
                 var nm = new TextBlock { Text = labels.Count > i ? labels[i] : "Item " + (i + 1), FontSize = 12.5, Foreground = TextPrimaryBrush(), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 12, 5) };
                 var vl = new TextBlock { Text = FmtNum(values[i]), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush(), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 8, 5) };
                 var pc = new TextBlock { Text = total > 0 ? (100.0 * values[i] / total).ToString("0") + "%" : "", FontSize = 11.5, Foreground = TextSecondaryBrush(), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 0, 5) };
@@ -1782,6 +1971,227 @@ namespace Launcher.Controls
             return sp;
         }
 
+        /// <summary>
+        /// A carousel - the WinUI FlipView with its pips pager: one slide on show, previous/next arrows that
+        /// appear while the pointer is over it, a row of dots underneath, and an optional timed advance.
+        /// Every slide sits in the same cell (hidden, not collapsed), so the carousel is as tall as its tallest
+        /// slide and the page does not jump as it moves. Value = the index of the slide on show.
+        /// Properties: SelectedIndex, AutoAdvance (seconds, 0 = off), NoLoop, HidePips, HideArrows,
+        /// Transition (Slide | Fade | Entrance | DrillIn | None), Vertical (moves up and down, dots at the side).
+        /// </summary>
+        private static FrameworkElement BuildCarousel(UIControlJson c, CanvasControl cc, Action<string, string> onEvent)
+        {
+            var slides = new List<Border>();
+            var stage = new Grid { ClipToBounds = true };
+            if (c.Children != null)
+            {
+                foreach (var child in c.Children)
+                {
+                    CanvasControl childCc;
+                    try { childCc = Build(child, onEvent); }
+                    catch (Exception ex)
+                    {
+                        Launcher.Services.LoggingService.Error("Control " + DescribeControl(child) + " failed to build: " + ex.GetBaseException().Message, ex, component: "CanvasControlFactory");
+                        childCc = new CanvasControl { Name = child.Name, Def = child, Element = BuildFailure(child, ex) };
+                    }
+                    cc.Children.Add(childCc);
+                    // The wrapper carries the slide animation, so a slide's own transforms (HoverScale, Stagger) are left alone.
+                    var tg = new TransformGroup(); tg.Children.Add(new ScaleTransform(1, 1)); tg.Children.Add(new TranslateTransform());
+                    var wrap = new Border { Child = childCc.Element, RenderTransform = tg, RenderTransformOrigin = new Point(0.5, 0.5), Visibility = Visibility.Hidden };
+                    slides.Add(wrap);
+                    stage.Children.Add(wrap);
+                }
+            }
+            int n = slides.Count;
+            bool loop = !PBoolF(c, "NoLoop");
+            bool showPips = !PBoolF(c, "HidePips") && n > 1;
+            bool showArrows = !PBoolF(c, "HideArrows") && n > 1;
+            double auto = PDbl(c, "AutoAdvance", 0);
+            string transition = (PStr(c, "Transition") ?? "Slide").Trim().ToLowerInvariant();
+            bool vertical = PBoolF(c, "Vertical");
+            var index = new[] { Math.Max(0, Math.Min(n - 1, (int)PDbl(c, "SelectedIndex", 0))) };
+
+            var root = new Grid { Focusable = n > 1, Background = Brushes.Transparent };   // transparent, so the pointer counts as over it between slides' content
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            root.Children.Add(stage);
+
+            // Arrows: a small raised button at each side, shown while the pointer is over the carousel.
+            // Sideways they sit at the left and right edges; in a vertical carousel at the top and bottom.
+            Func<string, string, bool, Border> makeArrow = (glyph, tip, first) =>
+            {
+                var b = new Border
+                {
+                    Width = vertical ? 40 : 24, Height = vertical ? 24 : 40, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
+                    Background = ThemeBrush("CardBackgroundBrush", "#141A2E"), BorderBrush = CardBorder(),
+                    HorizontalAlignment = vertical ? HorizontalAlignment.Center : (first ? HorizontalAlignment.Left : HorizontalAlignment.Right),
+                    VerticalAlignment = vertical ? (first ? VerticalAlignment.Top : VerticalAlignment.Bottom) : VerticalAlignment.Center,
+                    Margin = vertical ? new Thickness(0, 8, 0, 8) : new Thickness(8, 0, 8, 0),
+                    Opacity = 0, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip,
+                    Child = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 10, Foreground = TextPrimaryBrush(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                };
+                System.Windows.Automation.AutomationProperties.SetName(b, tip);
+                return b;
+            };
+            Border prev = showArrows ? makeArrow(vertical ? "" : "", "Previous", true) : null;
+            Border next = showArrows ? makeArrow(vertical ? "" : "", "Next", false) : null;
+            if (showArrows) { root.Children.Add(prev); root.Children.Add(next); }
+
+            // Pips: one dot per slide; the one on show is larger and in the text colour.
+            var pips = new List<System.Windows.Shapes.Ellipse>();
+            StackPanel pipRow = null;
+            if (showPips)
+            {
+                pipRow = vertical
+                    ? new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }
+                    : new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+                if (vertical) Grid.SetColumn(pipRow, 1); else Grid.SetRow(pipRow, 1);
+                root.Children.Add(pipRow);
+            }
+
+            System.Windows.Threading.DispatcherTimer timer = null;
+            Action<int, int> show = null;
+            Action paint = () =>
+            {
+                for (int k = 0; k < pips.Count; k++)
+                {
+                    bool on = k == index[0];
+                    pips[k].Width = pips[k].Height = on ? 8 : 6;
+                    pips[k].Fill = on ? TextPrimaryBrush() : TextSecondaryBrush();
+                    pips[k].Opacity = on ? 1 : 0.55;
+                }
+                if (showArrows)
+                {
+                    prev.Visibility = loop || index[0] > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    next.Visibility = loop || index[0] < n - 1 ? Visibility.Visible : Visibility.Collapsed;
+                }
+            };
+            // A slide back at rest: no animation running, full size, in place, opaque.
+            Action<Border> rest = b =>
+            {
+                var g = (TransformGroup)b.RenderTransform;
+                g.Children[0].BeginAnimation(ScaleTransform.ScaleXProperty, null); g.Children[0].BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                g.Children[1].BeginAnimation(TranslateTransform.XProperty, null); g.Children[1].BeginAnimation(TranslateTransform.YProperty, null);
+                b.BeginAnimation(UIElement.OpacityProperty, null);
+            };
+            // Move to slide `to`; dir is +1 (the new slide comes in from the right, or from below) or -1.
+            show = (to, dir) =>
+            {
+                if (n == 0) return;
+                if (to < 0 || to >= n) { if (!loop) return; to = ((to % n) + n) % n; }
+                if (to == index[0]) return;
+                int fromIdx = index[0];
+                index[0] = to;
+                var from = slides[fromIdx]; var into = slides[to];
+                for (int k = 0; k < n; k++)
+                {
+                    if (k == fromIdx || k == to) continue;
+                    rest(slides[k]);
+                    slides[k].Visibility = Visibility.Hidden;
+                }
+                rest(from); rest(into);
+                into.Visibility = Visibility.Visible;
+                double extent = vertical ? stage.ActualHeight : stage.ActualWidth;
+                if (transition == "none" || !Launcher.ViewModels.MainWindowViewModel.AnimationsEnabled || extent <= 0 || !root.IsVisible)
+                    from.Visibility = Visibility.Hidden;
+                else
+                {
+                    // Fluent motion: what arrives slows to a stop, what leaves speeds away and is the quicker of the two.
+                    var arrive = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+                    var leave = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+                    Func<double, double, int, System.Windows.Media.Animation.IEasingFunction, System.Windows.Media.Animation.DoubleAnimation> anim =
+                        (a, b, ms, ease) => new System.Windows.Media.Animation.DoubleAnimation(a, b, new Duration(TimeSpan.FromMilliseconds(ms))) { EasingFunction = ease };
+                    EventHandler gone = (s, e) => { if (index[0] != fromIdx) { from.Visibility = Visibility.Hidden; rest(from); } };
+                    var fromG = (TransformGroup)from.RenderTransform; var intoG = (TransformGroup)into.RenderTransform;
+                    var axis = vertical ? TranslateTransform.YProperty : TranslateTransform.XProperty;
+                    switch (transition)
+                    {
+                        case "fade":       // cross-fade: no movement
+                            { var o = anim(1, 0, 200, leave); o.Completed += gone; from.BeginAnimation(UIElement.OpacityProperty, o); }
+                            into.BeginAnimation(UIElement.OpacityProperty, anim(0, 1, 300, arrive));
+                            break;
+                        case "entrance":   // the new slide rises into place as it fades in; the old one is simply gone
+                            from.Visibility = Visibility.Hidden;
+                            intoG.Children[1].BeginAnimation(TranslateTransform.YProperty, anim(28, 0, 300, arrive));
+                            into.BeginAnimation(UIElement.OpacityProperty, anim(0, 1, 300, arrive));
+                            break;
+                        case "drillin":    // the new slide grows to full size as it fades in
+                            { var o = anim(1, 0, 100, leave); o.Completed += gone; from.BeginAnimation(UIElement.OpacityProperty, o); }
+                            intoG.Children[0].BeginAnimation(ScaleTransform.ScaleXProperty, anim(0.94, 1, 300, arrive));
+                            intoG.Children[0].BeginAnimation(ScaleTransform.ScaleYProperty, anim(0.94, 1, 300, arrive));
+                            into.BeginAnimation(UIElement.OpacityProperty, anim(0, 1, 300, arrive));
+                            break;
+                        default:           // slide: the old one is pushed out as the new one comes in
+                            { var o = anim(0, -dir * extent, 320, arrive); o.Completed += gone; fromG.Children[1].BeginAnimation(axis, o); }
+                            intoG.Children[1].BeginAnimation(axis, anim(dir * extent, 0, 320, arrive));
+                            break;
+                    }
+                }
+                paint();
+                if (timer != null && timer.IsEnabled) { timer.Stop(); timer.Start(); }   // a full interval on the slide just shown
+                if (!string.IsNullOrEmpty(c.Name) && onEvent != null) onEvent(c.Name, "ValueChanged");
+            };
+
+            for (int i = 0; i < n && showPips; i++)
+            {
+                int k = i;
+                var dot = new System.Windows.Shapes.Ellipse { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                pips.Add(dot);
+                var hit = new Border { Width = 16, Height = 16, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, Child = dot, ToolTip = "Slide " + (k + 1) + " of " + n };
+                hit.MouseLeftButtonUp += (s, e) => { show(k, k > index[0] ? 1 : -1); e.Handled = true; };
+                pipRow.Children.Add(hit);
+            }
+            if (showArrows)
+            {
+                prev.MouseLeftButtonUp += (s, e) => { show(index[0] - 1, -1); e.Handled = true; };
+                next.MouseLeftButtonUp += (s, e) => { show(index[0] + 1, 1); e.Handled = true; };
+                Action<double> fade = to =>
+                {
+                    var a = new System.Windows.Media.Animation.DoubleAnimation(to, new Duration(TimeSpan.FromMilliseconds(150)));
+                    prev.BeginAnimation(UIElement.OpacityProperty, a); next.BeginAnimation(UIElement.OpacityProperty, a);
+                };
+                root.MouseEnter += (s, e) => fade(1);
+                root.MouseLeave += (s, e) => { if (!root.IsKeyboardFocused) fade(0); };
+                root.GotKeyboardFocus += (s, e) => { if (e.NewFocus == root) fade(1); };
+                root.LostKeyboardFocus += (s, e) => { if (!root.IsMouseOver) fade(0); };
+            }
+            // Left and Right move it when the carousel itself has the focus (not a control inside a slide).
+            root.KeyDown += (s, e) =>
+            {
+                if (e.OriginalSource != root) return;
+                var back = vertical ? System.Windows.Input.Key.Up : System.Windows.Input.Key.Left;
+                var on = vertical ? System.Windows.Input.Key.Down : System.Windows.Input.Key.Right;
+                if (e.Key == back) { show(index[0] - 1, -1); e.Handled = true; }
+                else if (e.Key == on) { show(index[0] + 1, 1); e.Handled = true; }
+            };
+            // Timed advance: only while the carousel is on screen, and not while the pointer or the focus is on it.
+            if (auto > 0 && n > 1)
+            {
+                timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(1, auto)) };
+                var tm = timer;
+                tm.Tick += (s, e) =>
+                {
+                    if (!root.IsVisible || root.IsMouseOver || root.IsKeyboardFocusWithin) return;
+                    if (!loop && index[0] >= n - 1) { tm.Stop(); return; }
+                    show(index[0] + 1, 1);
+                };
+                root.Loaded += (s, e) => tm.Start();
+                root.Unloaded += (s, e) => tm.Stop();
+            }
+
+            if (n > 0) slides[index[0]].Visibility = Visibility.Visible;
+            paint();
+            cc.GetValue = () => index[0];
+            cc.SetValue = v =>
+            {
+                int i;
+                if (int.TryParse(Str(v), NumberStyles.Any, CultureInfo.InvariantCulture, out i) && i >= 0 && i < n) show(i, i > index[0] ? 1 : -1);
+            };
+            return root;
+        }
+
         // ── Layout containers (Stack / Grid / Wrap / Canvas) ───────────────────────
         private static bool IsContainerType(string type)
         {
@@ -1793,6 +2203,7 @@ namespace Launcher.Controls
                 case "Tabs": case "TabControl":   // children are Tab/TabItem, each wrapped as a tab page
                 case "Tab": case "TabItem":       // one tab page: a normal container, header from its Label
                 case "Viewbox":                   // single-child container that scales its content to fit
+                case "Carousel": case "FlipView": // children are slides, one on show at a time
                     return true;
                 default: return false;
             }
@@ -1808,7 +2219,16 @@ namespace Launcher.Controls
             if (type == "Wrap") return "Wrap";
             if (type == "Dock") return "Dock";
             string l = PStr(c, "Layout");
-            return string.IsNullOrEmpty(l) ? "Canvas" : l.Trim();
+            if (!string.IsNullOrEmpty(l)) return l.Trim();
+            // An expander (no -Layout parameter) stacks its children unless they were placed with -X/-Y: on a free
+            // canvas, unplaced children all sat at 0,0 on top of each other and spilled out of a closed expander.
+            if (type == "Expander" || type == "CardExpander")
+            {
+                bool placed = false;
+                if (c.Children != null) foreach (var k in c.Children) if (k != null && (k.X != 0 || k.Y != 0)) { placed = true; break; }
+                return placed ? "Canvas" : "VStack";
+            }
+            return "Canvas";
         }
 
         private static Panel CreateLayoutPanel(UIControlJson c, string layout)
@@ -2039,8 +2459,12 @@ namespace Launcher.Controls
             if (cols.Count > 0)
             {
                 dg.AutoGenerateColumns = false;
+                // A cell too narrow for its text ends in an ellipsis, not a letter cut in half.
+                var cellText = new Style(typeof(TextBlock));
+                cellText.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(2, 0, 2, 0)));   // the stock cell margin, kept
+                cellText.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
                 foreach (var col in cols)
-                    dg.Columns.Add(new DataGridTextColumn { Header = col, Binding = new System.Windows.Data.Binding(col), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = CanvasDataGrid.StarMin });
+                    dg.Columns.Add(new DataGridTextColumn { Header = col, Binding = new System.Windows.Data.Binding(col), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = CanvasDataGrid.StarMin, ElementStyle = cellText });
             }
             var items = ItemsToView(Items(c, "Items")) as System.Collections.IEnumerable;
             if (items != null) dg.ItemsSource = items;
@@ -2091,8 +2515,11 @@ namespace Launcher.Controls
         private static FrameworkElement BuildTreeView(UIControlJson c, CanvasControl cc)
         {
             var tv = new TreeView { BorderThickness = new Thickness(0) };
-            tv.SetResourceReference(Control.BackgroundProperty, "CardBackgroundBrush");
-            tv.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
+            if (!CanvasLook.Fluent)   // the Fluent look styles it whole (FluentTreeViewStyle); local brushes would win over it
+            {
+                tv.SetResourceReference(Control.BackgroundProperty, "CardBackgroundBrush");
+                tv.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
+            }
             foreach (var n in Items(c, "Nodes"))
                 tv.Items.Add(BuildTreeNode(n));
             if (cc != null)
@@ -2530,10 +2957,12 @@ namespace Launcher.Controls
             string finding = Launcher.Services.TrustPolicy.CheckIslandMarkup(markup);
             if (finding != null)
             {
-                if (Launcher.Services.TrustPolicy.IsStrict)
+                // A project page is a loose file beside the app, so it is held to the strict rule whatever the trust level.
+                bool projectPage = !string.IsNullOrEmpty(PStr(c, "ProjectPage"));
+                if (Launcher.Services.TrustPolicy.IsStrict || projectPage)
                 {
                     Launcher.Services.AuditLogger.LogSecurityViolation("Island markup refused", DescribeControl(c) + " uses '" + finding + "'");
-                    return new TextBlock { Text = "[Xaml refused] the markup uses " + finding + " (strict trust)", Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
+                    return new TextBlock { Text = "[Xaml refused] the markup uses " + finding + (projectPage ? " (not allowed in a project page)" : " (strict trust)"), Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
                 }
                 lock (IslandNotes)
                     if (IslandNotes.Add(DescribeControl(c) + "|" + finding))   // once per island per run, not once per page build
@@ -2557,6 +2986,7 @@ namespace Launcher.Controls
             }
             if (root == null)
                 return new TextBlock { Text = "[Xaml: root is not a FrameworkElement]", Foreground = Brush("#F87171") };
+            if (!string.IsNullOrEmpty(PStr(c, "ProjectPage"))) { ApplyPageDefaults(root); CheckPageNames(root, PStr(c, "ProjectPage")); }
 
             // -Bind (2.0): part name -> state key. The part's own definition carries the key, so the bridge binds it
             // exactly like a Canvas control's -Bind (two-way for inputs, a {key} template for text).
@@ -2583,6 +3013,72 @@ namespace Launcher.Controls
         /// filled, so a slot's controls are never mistaken for island parts.
         /// </summary>
         private static readonly HashSet<string> IslandNotes = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>A project page writes plain &lt;Button&gt;, &lt;TextBox&gt;, &lt;ListBox&gt;: they get the look's own style (the
+        /// one the cmdlets apply) as the page's default for that type, unless the page's root resources already hold a
+        /// default for it. A style named on an element (Style="{DynamicResource CanvasPrimaryButtonStyle}") still wins.</summary>
+        private static readonly KeyValuePair<Type, string>[] PageDefaults =
+        {
+            new KeyValuePair<Type, string>(typeof(Button), "CanvasSecondaryButtonStyle"),
+            new KeyValuePair<Type, string>(typeof(TextBox), "FluentTextBoxStyle"),
+            new KeyValuePair<Type, string>(typeof(PasswordBox), "FluentPasswordBoxStyle"),
+            new KeyValuePair<Type, string>(typeof(CheckBox), "FluentCheckBoxStyle"),
+            new KeyValuePair<Type, string>(typeof(RadioButton), "FluentRadioButtonStyle"),
+            new KeyValuePair<Type, string>(typeof(ComboBox), "CanvasComboBoxStyle"),
+            new KeyValuePair<Type, string>(typeof(ListBox), "FluentListBoxStyle"),
+            new KeyValuePair<Type, string>(typeof(TreeView), "FluentTreeViewStyle"),
+            new KeyValuePair<Type, string>(typeof(Slider), "FluentSliderStyle"),
+            new KeyValuePair<Type, string>(typeof(ProgressBar), "FluentProgressBarStyle"),
+            new KeyValuePair<Type, string>(typeof(Expander), "FluentExpanderStyle"),
+            new KeyValuePair<Type, string>(typeof(TabControl), "CanvasTabControlStyle"),
+            new KeyValuePair<Type, string>(typeof(TabItem), "CanvasTabItemStyle"),
+        };
+
+        /// <summary>A project page's inputs need a name a screen reader can say: AutomationProperties.Name, a Label whose
+        /// Target is the input, or (a button) text content. One log line per page lists those that have none.</summary>
+        private static void CheckPageNames(FrameworkElement root, string page)
+        {
+            var missing = new List<string>();
+            CollectUnnamed(root, missing);
+            if (missing.Count == 0) return;
+            lock (IslandNotes)
+                if (!IslandNotes.Add("names|" + page)) return;
+            Launcher.Services.LoggingService.Warn("Page '" + page + "': a screen reader has no name for " + string.Join(", ", missing) + ". Add AutomationProperties.Name=\"...\" to each (or a Label with Target).", component: "CanvasControlFactory");
+        }
+
+        private static void CollectUnnamed(DependencyObject node, List<string> missing)
+        {
+            var fe = node as FrameworkElement;
+            if (fe != null)
+            {
+                bool input = fe is System.Windows.Controls.Primitives.TextBoxBase || fe is PasswordBox || fe is System.Windows.Controls.Primitives.Selector || fe is System.Windows.Controls.Primitives.RangeBase || fe is TreeView;
+                var btn = fe as System.Windows.Controls.Primitives.ButtonBase;
+                bool silentButton = btn != null && !(btn.Content is string) && !(btn.Content is TextBlock) && !(btn.Content is AccessText);
+                if ((input || silentButton)
+                    && string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetName(fe))
+                    && System.Windows.Automation.AutomationProperties.GetLabeledBy(fe) == null
+                    && fe.ReadLocalValue(System.Windows.Automation.AutomationProperties.NameProperty) == DependencyProperty.UnsetValue)
+                    missing.Add(fe.GetType().Name + (string.IsNullOrEmpty(fe.Name) ? "" : " '" + fe.Name + "'"));
+            }
+            foreach (var o in System.Windows.LogicalTreeHelper.GetChildren(node))
+            {
+                var d = o as DependencyObject;
+                if (d != null) CollectUnnamed(d, missing);
+            }
+        }
+
+        private static void ApplyPageDefaults(FrameworkElement root)
+        {
+            var app = Application.Current;
+            if (app == null) return;
+            foreach (var d in PageDefaults)
+            {
+                if (root.Resources.Contains(d.Key)) continue;
+                var look = app.TryFindResource(d.Value) as Style;
+                if (look == null || look.TargetType == null || !look.TargetType.IsAssignableFrom(d.Key)) continue;
+                root.Resources[d.Key] = new Style(d.Key, look);
+            }
+        }
 
         private static void FillSlots(UIControlJson c, CanvasControl cc, FrameworkElement root, Action<string, string> onEvent)
         {
@@ -2700,7 +3196,18 @@ namespace Launcher.Controls
                 fld.MinHeight = 30;
                 fld.VerticalContentAlignment = VerticalAlignment.Center;
             }
+            bool fluentPw = false;
+            if (CanvasLook.Fluent)
+            {
+                // The style carries the brushes; the reveal button sits INSIDE the field's right edge, as in WinUI.
+                foreach (Control fld in new Control[] { pb, tb })
+                    foreach (var dp in new[] { Control.BackgroundProperty, Control.ForegroundProperty, Control.BorderBrushProperty, FrameworkElement.MinHeightProperty })
+                        fld.ClearValue(dp);
+                var pbs = FluentStyle("FluentPasswordBoxStyle"); if (pbs != null) { pb.Style = pbs; pb.Padding = new Thickness(10, 5, 38, 6); fluentPw = true; }
+                var tbs = FluentStyle("FluentTextBoxStyle"); if (tbs != null) { tb.Style = tbs; tb.Padding = new Thickness(10, 5, 38, 6); }
+            }
             Grid.SetColumn(pb, 0); Grid.SetColumn(tb, 0);
+            if (fluentPw) { Grid.SetColumnSpan(pb, 2); Grid.SetColumnSpan(tb, 2); }
 
             bool syncing = false;
             pb.PasswordChanged += (s, e) => { if (syncing) return; syncing = true; tb.Text = pb.Password; syncing = false; };
@@ -2719,6 +3226,22 @@ namespace Launcher.Controls
                 Foreground = TextSecondaryBrush()
             };
             Grid.SetColumn(reveal, 1);
+            if (fluentPw)
+            {
+                reveal.Width = 28; reveal.Height = 24; reveal.Margin = new Thickness(0, 0, 5, 0); reveal.FontSize = 12;
+                reveal.VerticalAlignment = VerticalAlignment.Center; reveal.Focusable = false;
+                // A subtle, rounded hover like WinUI's reveal button (ToggleButton has no style of ours: a small template).
+                var rb = new FrameworkElementFactory(typeof(Border));
+                rb.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
+                rb.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+                var rc = new FrameworkElementFactory(typeof(ContentPresenter));
+                rc.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                rc.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                rb.AppendChild(rc);
+                reveal.Template = new ControlTemplate(typeof(System.Windows.Controls.Primitives.ToggleButton)) { VisualTree = rb };
+                reveal.MouseEnter += (s, e) => reveal.SetResourceReference(Control.BackgroundProperty, "FluentSubtleHoverBrush");
+                reveal.MouseLeave += (s, e) => reveal.Background = System.Windows.Media.Brushes.Transparent;
+            }
             reveal.Checked += (s, e) => { tb.Visibility = Visibility.Visible; pb.Visibility = Visibility.Collapsed; reveal.Foreground = AccentBrush(); };
             reveal.Unchecked += (s, e) => { tb.Visibility = Visibility.Collapsed; pb.Visibility = Visibility.Visible; reveal.Foreground = TextSecondaryBrush(); };
 
@@ -2740,6 +3263,7 @@ namespace Launcher.Controls
                     Margin = new Thickness(10, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
+                if (fluentPw) FluentHint(hint, false);
                 grid.Children.Add(hint);
                 Action syncHint = () => hint.Visibility = pb.SecurePassword.Length == 0 && string.IsNullOrEmpty(tb.Text) ? Visibility.Visible : Visibility.Collapsed;
                 pb.PasswordChanged += (s, e) => syncHint();
@@ -2804,6 +3328,31 @@ namespace Launcher.Controls
                 border.Background = Brush(PStr(c, "Background"));
                 border.CornerRadius = new CornerRadius(PDbl(c, "CornerRadius", 0));
             }
+            // A two-colour gradient for the background: -Properties @{ GradientFrom = '#4F46E5'; GradientTo = '#9333EA' },
+            // corner to corner unless GradientAngle (degrees, 0 = left to right, 90 = top to bottom) says otherwise.
+            string gFrom = PStr(c, "GradientFrom"), gTo = PStr(c, "GradientTo");
+            double gAngle = PDbl(c, "GradientAngle", 45);
+            if (!string.IsNullOrEmpty(gFrom) && !string.IsNullOrEmpty(gTo))
+            {
+                var grad = new LinearGradientBrush(ParseColor(gFrom), ParseColor(gTo), gAngle);
+                CanvasTheme.TrackStop(grad.GradientStops[0], gFrom);
+                CanvasTheme.TrackStop(grad.GradientStops[1], gTo);
+                border.Background = grad;
+                if (border.CornerRadius == default(CornerRadius) && !card) border.CornerRadius = new CornerRadius(PDbl(c, "CornerRadius", 0));
+            }
+            // -Properties @{ ClipContent = $true }: the content is cut to the rounded corners, so a picture that
+            // runs to the edge of a rounded card does not poke out of them.
+            if (PBoolF(c, "ClipContent") && content is FrameworkElement)
+            {
+                var clipped = (FrameworkElement)content;
+                border.SizeChanged += (s, e) =>
+                {
+                    double t = border.BorderThickness.Left;
+                    double r = Math.Max(0, border.CornerRadius.TopLeft - t);
+                    clipped.Clip = new RectangleGeometry(new Rect(-border.Padding.Left, -border.Padding.Top,
+                        Math.Max(0, border.ActualWidth - 2 * t), Math.Max(0, border.ActualHeight - 2 * t)), r, r);
+                };
+            }
             // Background image (ImageBrush behind the content) — something composition can't do.
             var bgImg = PStr(c, "BackgroundImage");
             if (!string.IsNullOrEmpty(bgImg))
@@ -2811,13 +3360,29 @@ namespace Launcher.Controls
                 var src = MakeImageSource(bgImg);
                 if (src != null)
                 {
-                    border.Background = new ImageBrush(src)
+                    var picture = new ImageBrush(src)
                     {
                         Stretch = ParseStretch(PStr(c, "BackgroundStretch") ?? "UniformToFill"),
                         Opacity = PDbl(c, "BackgroundOpacity", 1)
                     };
                     if (border.CornerRadius == default(CornerRadius))
                         border.CornerRadius = new CornerRadius(PDbl(c, "CornerRadius", card ? 8 : 0));
+                    if (picture.Opacity < 1 && border.Background != null)
+                    {
+                        // A faded picture sits OVER the card's own colour (or gradient), in a layer behind the content;
+                        // as the border's brush it would replace that colour and fade to whatever is behind the card.
+                        double t = border.BorderThickness.Left;
+                        var r = border.CornerRadius;
+                        var layer = new Border { Background = picture, IsHitTestVisible = false,
+                            CornerRadius = new CornerRadius(Math.Max(0, r.TopLeft - t), Math.Max(0, r.TopRight - t), Math.Max(0, r.BottomRight - t), Math.Max(0, r.BottomLeft - t)) };
+                        var holder = new Border { Padding = border.Padding };
+                        border.Child = null; border.Padding = new Thickness(0);
+                        holder.Child = content;
+                        var layers = new Grid();
+                        layers.Children.Add(layer); layers.Children.Add(holder);
+                        border.Child = layers;
+                    }
+                    else border.Background = picture;
                 }
             }
             // Hover feedback for interactive cards/rows.
@@ -2871,6 +3436,11 @@ namespace Launcher.Controls
             bool expanded = true;
             object e;
             if (c.Properties != null && c.Properties.TryGetValue("IsExpanded", out e)) expanded = AsBool(e);
+            // A stacked body gets the card padding it never had (its children touched the border); a canvas body keeps 0.
+            if (inner is StackPanel && inner.ReadLocalValue(FrameworkElement.MarginProperty) == DependencyProperty.UnsetValue && !CanvasLook.Fluent)
+                inner.Margin = new Thickness(12);
+            if (CanvasLook.Fluent)   // FluentExpanderStyle draws the header row and the body (ApplyThemeDefaults)
+                return new Expander { Header = Str(c.Label) ?? "", IsExpanded = expanded, Content = inner };
             var border = new Border
             {
                 Background = CardBg(c),
@@ -2884,7 +3454,7 @@ namespace Launcher.Controls
                 Header = Str(c.Label) ?? "",
                 IsExpanded = expanded,
                 Content = border,
-                Foreground = Brush("#E2E8F0")
+                Foreground = ThemeBrush("BodyForegroundBrush", "#E2E8F0")   // was a fixed light grey: unreadable on a light theme
             };
         }
 
@@ -2900,9 +3470,14 @@ namespace Launcher.Controls
             // flat chevrons in the theme's secondary text colour, with a soft tint on hover - not system buttons.
             var grid = new Grid();
             var box = new TextBox { Text = Str(c.Default) ?? "0", VerticalContentAlignment = VerticalAlignment.Center, MinHeight = 30, Padding = new Thickness(6, 3, 30, 3) };
-            box.SetResourceReference(Control.BackgroundProperty, "TextBoxBackgroundBrush");
-            box.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
-            box.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+            var fluentNum = CanvasLook.Fluent ? FluentStyle("FluentTextBoxStyle") : null;
+            if (fluentNum != null) { box.Style = fluentNum; box.ClearValue(FrameworkElement.MinHeightProperty); box.Padding = new Thickness(10, 5, 34, 6); }
+            else
+            {
+                box.SetResourceReference(Control.BackgroundProperty, "TextBoxBackgroundBrush");
+                box.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
+                box.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+            }
             grid.Children.Add(box);
 
             var spin = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
@@ -2956,7 +3531,7 @@ namespace Launcher.Controls
         {
             double size = c.Width > 0 ? c.Width : (c.Height > 0 ? c.Height : 32);
             double thickness = PDbl(c, "Thickness", 3);
-            var color = Brush(PStr(c, "Foreground") ?? "#6366F1");
+            var color = PStr(c, "Foreground") == null && CanvasLook.Fluent ? ThemeBrush("FluentAccentBrush", "#60CDFF") : Brush(PStr(c, "Foreground") ?? "#6366F1");
 
             double r = (size - thickness) / 2;
             double cx = size / 2, cy = size / 2;
@@ -2985,6 +3560,27 @@ namespace Launcher.Controls
             string selected = Str(c.Default);
             var btn = new Button { Content = (Str(c.Label) ?? selected ?? "Select") + "  \u25BE" };
             var menu = new ContextMenu();
+            // The Fluent look: a standard button with a chevron (WinUI DropDownButton), sized to its text, and the menu
+            // opens below it. The label follows the button's colour (the app-wide TextBlock style would override it).
+            Action<string> caption = text => btn.Content = text + "  \u25BE";
+            var fluentDd = CanvasLook.Fluent ? FluentStyle("CanvasSecondaryButtonStyle") : null;
+            if (fluentDd != null)
+            {
+                btn.Style = fluentDd;
+                btn.HorizontalAlignment = HorizontalAlignment.Left;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.VerticalOffset = 2;
+                caption = text =>
+                {
+                    var row = new StackPanel { Orientation = Orientation.Horizontal };
+                    var lbl = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+                    var chev = new TextBlock { Text = "\uE70D", FontFamily = IconFont, FontSize = 10, Margin = new Thickness(10, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                    foreach (var t in new[] { lbl, chev }) t.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { Source = btn });
+                    row.Children.Add(lbl); row.Children.Add(chev);
+                    btn.Content = row;
+                };
+                caption(Str(c.Label) ?? selected ?? "Select");
+            }
             if (c.Choices != null)
             {
                 foreach (var choice in c.Choices)
@@ -2994,14 +3590,14 @@ namespace Launcher.Controls
                     item.Click += (s, e) =>
                     {
                         selected = ch;
-                        btn.Content = ch + "  \u25BE";
+                        caption(ch);
                         if (onEvent != null) onEvent(name, "ValueChanged");
                     };
                     menu.Items.Add(item);
                 }
             }
             btn.Click += (s, e) => { menu.PlacementTarget = btn; menu.IsOpen = true; };
-            if (cc != null) { cc.GetValue = () => selected; cc.SetValue = v => { selected = Str(v); btn.Content = (selected ?? "Select") + "  \u25BE"; }; }
+            if (cc != null) { cc.GetValue = () => selected; cc.SetValue = v => { selected = Str(v); caption(selected ?? "Select"); }; }
             return btn;
         }
 
@@ -3017,9 +3613,21 @@ namespace Launcher.Controls
                 VerticalContentAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center
             };
             if (multiline) { box.AcceptsReturn = true; box.TextWrapping = TextWrapping.Wrap; box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; }
-            box.SetResourceReference(Control.BackgroundProperty, "TextBoxBackgroundBrush");
-            box.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
-            box.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+            var fluentBox = CanvasLook.Fluent ? FluentStyle("FluentTextBoxStyle") : null;
+            if (fluentBox != null)
+            {
+                // The style carries the brushes (local ones would beat its disabled trigger); a placeholder wraps the
+                // box in a Grid, which ApplyThemeDefaults never reaches, so the box is styled here.
+                box.Style = fluentBox;
+                box.ClearValue(Control.PaddingProperty); box.ClearValue(FrameworkElement.MinHeightProperty);
+                if (multiline) { box.VerticalContentAlignment = VerticalAlignment.Top; box.Padding = new Thickness(10, 6, 10, 6); ApplyThinScrollBars(box); }
+            }
+            else
+            {
+                box.SetResourceReference(Control.BackgroundProperty, "TextBoxBackgroundBrush");
+                box.SetResourceReference(Control.ForegroundProperty, "BodyForegroundBrush");
+                box.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+            }
             if (onEvent != null) box.TextChanged += (s, e) => onEvent(name, "ValueChanged");
             if (cc != null) { cc.GetValue = () => box.Text; cc.SetValue = v => box.Text = Str(v) ?? ""; }
 
@@ -3037,6 +3645,7 @@ namespace Launcher.Controls
                 Margin = new Thickness(8, 0, 8, 0),
                 VerticalAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center
             };
+            if (fluentBox != null) FluentHint(hint, multiline);
             grid.Children.Add(hint);
             Action sync = () => hint.Visibility = string.IsNullOrEmpty(box.Text) ? Visibility.Visible : Visibility.Collapsed;
             sync();
@@ -3254,6 +3863,73 @@ namespace Launcher.Controls
         // Canvas surface/text defaults — themed, with the original dark hex as fallback.
         private static Brush CardBg(UIControlJson c) { return Brush(PStr(c, "Background")) ?? ThemeBrush("CardBackgroundBrush", "#141A2E"); }
         private static Brush CardBorder() { return ThemeBrush("BorderBrush", "#1E2942"); }
+        private static Style FluentStyle(string key) { var app = System.Windows.Application.Current; return app == null ? null : app.TryFindResource(key) as Style; }
+
+        /// <summary>A list where several items can be picked (Add-UICanvasListBox -Multiple): a click ticks or unticks a row
+        /// (the Fluent look draws a check box on each). The value is the picked items in list order, as strings; it is set
+        /// from one item or several. -Value seeds it the same way.</summary>
+        private static FrameworkElement BuildMultiListBox(UIControlJson c, string name, Action<string, string> onEvent, CanvasControl cc, ListBox lb)
+        {
+            lb.SelectionMode = SelectionMode.Multiple;
+            var icons = PStrList(c, "ItemIcons");
+            if (c.Choices != null)
+                for (int i = 0; i < c.Choices.Count; i++)
+                    lb.Items.Add(new ListBoxItem { Tag = c.Choices[i], Content = icons.Count > 0 ? (object)IconTextRow(i < icons.Count ? icons[i] : null, c.Choices[i]) : c.Choices[i] });
+            Func<object, List<string>> wanted = v =>
+            {
+                var o = v; var ps = o as System.Management.Automation.PSObject; if (ps != null) o = ps.BaseObject;
+                var list = new List<string>();
+                if (o == null) return list;
+                if (o is string) { foreach (var part in ((string)o).Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)) list.Add(part.Trim()); return list; }
+                var en = o as System.Collections.IEnumerable;
+                if (en != null) { foreach (var x in en) { var s = Str(x is System.Management.Automation.PSObject ? ((System.Management.Automation.PSObject)x).BaseObject : x); if (!string.IsNullOrEmpty(s)) list.Add(s); } return list; }
+                list.Add(Str(o)); return list;
+            };
+            Action<object> select = v =>
+            {
+                var want = wanted(v);
+                lb.SelectedItems.Clear();
+                foreach (ListBoxItem it in lb.Items)
+                    if (want.Exists(w => string.Equals(w, Str(it.Tag), StringComparison.OrdinalIgnoreCase))) lb.SelectedItems.Add(it);
+            };
+            if (c.Default != null) select(c.Default);
+            if (onEvent != null) lb.SelectionChanged += (s, e) => onEvent(name, "ValueChanged");
+            if (cc != null)
+            {
+                cc.GetValue = () => lb.Items.Cast<ListBoxItem>().Where(it => it.IsSelected).Select(it => Str(it.Tag)).ToArray();
+                cc.SetValue = v => select(v);
+            }
+            return lb;
+        }
+
+        /// <summary>A field's placeholder in the Fluent look: upright, the secondary text colour, lined up with the text.</summary>
+        private static void FluentHint(TextBlock hint, bool multiline)
+        {
+            hint.FontStyle = FontStyles.Normal;
+            hint.FontSize = 14;
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryForegroundBrush");
+            hint.Margin = multiline ? new Thickness(13, 7, 11, 0) : new Thickness(13, 0, 11, 1);   // border 1 + padding 10 + the text view's own 2
+        }
+
+        /// <summary>The Fluent palette's brush for a key (live, follows light/dark), or the Classic colour.</summary>
+        private static Brush Look(string fluentKey, string fluentFallback, string classicHex)
+        {
+            return CanvasLook.Fluent ? ThemeBrush(fluentKey, fluentFallback) : Brush(classicHex);
+        }
+
+        /// <summary>A status word's colour key in the Fluent palette (success / warning / error / neutral).</summary>
+        private static string StatusKey(string classicHex)
+        {
+            switch ((classicHex ?? "").ToUpperInvariant())
+            {
+                case "#34D399": return "SuccessBrush";
+                case "#FBBF24": return "WarningBrush";
+                case "#F87171": return "ErrorBrush";
+                case "#93C5FD": return "FluentAccentTextBrush";
+                default: return "SecondaryForegroundBrush";
+            }
+        }
+        private static Brush StatusBrush(string classicHex) { return CanvasLook.Fluent ? ThemeBrush(StatusKey(classicHex), classicHex) : Brush(classicHex); }
         private static Brush TextPrimaryBrush() { return ThemeBrush("BodyForegroundBrush", "#E5E7EB"); }
         private static Brush TextSecondaryBrush() { return ThemeBrush("SecondaryForegroundBrush", "#94A3B8"); }
         private static Brush AccentBrush() { return ThemeBrush("PrimaryBrush", "#6366F1"); }

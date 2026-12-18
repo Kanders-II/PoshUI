@@ -32,7 +32,19 @@
         <converters:FilePathToImageSourceConverter x:Key="FilePathToImageSourceConverter"/>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <!-- Title Bar Button Styles -->
+        <!-- Keyboard focus in the shell: a ring in the text colour, so it shows in light and dark. -->
+        <Style x:Key="ShellFocusVisual">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="1" RadiusX="4" RadiusY="4" StrokeThickness="2" Stroke="{DynamicResource TitleBarTextBrush}" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="TitleBarButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
             <Setter Property="Width" Value="46"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -83,6 +95,7 @@
 
         <!-- Title Bar Icon Button (for theme toggle) -->
         <Style x:Key="TitleBarIconButtonStyle" TargetType="ToggleButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -310,6 +323,11 @@
 
     </Window.Resources>
 
+    <!-- Keyboard: Alt+Left goes back to the page shown before, as in a browser or Settings. -->
+    <Window.InputBindings>
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding GoBackCommand}"/>
+    </Window.InputBindings>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>  <!-- Custom Title Bar (collapses to 0 when hidden) -->
@@ -335,6 +353,24 @@
 
                 <!-- Left: Icon + Title -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <!-- Back to the page shown before this one. The Fluent look shows it (ApplyFluentChrome); it is dimmed
+                         while there is nowhere to go back to. -->
+                    <Button x:Name="TitleBarBackButton" Style="{StaticResource TitleBarButtonStyle}" Visibility="Collapsed"
+                            Width="40" Margin="-6,0,6,0" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
+                            ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back" Focusable="False"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <TextBlock x:Name="TitleBarBackGlyph" Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=Button}}" Value="False">
+                                            <Setter Property="Opacity" Value="0.35"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
                     <Image Source="{Binding WindowTitleIconPath, Converter={StaticResource FilePathToImageSourceConverter}}"
                            Width="16" Height="16" Margin="0,0,8,0"
                            RenderOptions.BitmapScalingMode="HighQuality">
@@ -362,7 +398,7 @@
                               Margin="0,0,8,0"
                               Width="32" Height="32"
                               Style="{StaticResource TitleBarIconButtonStyle}"
-                              ToolTip="Toggle theme"
+                              ToolTip="Toggle theme" AutomationProperties.Name="Switch between light and dark"
                               WindowChrome.IsHitTestVisibleInChrome="True"
                               Checked="ThemeToggle_Checked" Unchecked="ThemeToggle_Unchecked">
                     <Grid>
@@ -402,7 +438,7 @@
                     <!-- Minimize -->
                     <Button Style="{StaticResource TitleBarButtonStyle}"
                             Click="MinimizeButton_Click"
-                            ToolTip="Minimize"
+                            ToolTip="Minimize" AutomationProperties.Name="Minimize" IsTabStop="False"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10"/>
                     </Button>
@@ -411,7 +447,7 @@
                     <Button x:Name="MaximizeButton"
                             Style="{StaticResource TitleBarButtonStyle}"
                             Click="MaximizeButton_Click"
-                            ToolTip="Maximize"
+                            ToolTip="Maximize" AutomationProperties.Name="Maximize or restore" IsTabStop="False"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <TextBlock x:Name="MaximizeIcon" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10"/>
                     </Button>
@@ -419,7 +455,7 @@
                     <!-- Close -->
                     <Button Style="{StaticResource TitleBarCloseButtonStyle}"
                             Click="CloseButton_Click"
-                            ToolTip="Close"
+                            ToolTip="Close" AutomationProperties.Name="Close" IsTabStop="False"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                         <TextBlock Text="&#xE106;" FontFamily="Segoe MDL2 Assets" FontSize="10"/>
                     </Button>
@@ -492,16 +528,16 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-            <Grid>
+            <Grid x:Name="SidebarInnerGrid">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 
-            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="SidebarScroll" Grid.Row="0" Focusable="False" KeyboardNavigation.DirectionalNavigation="Contained" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <!-- Branding Section - hidden when sidebar is collapsed -->
-                <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                <Border x:Name="SidebarBrandingBorder" Background="{DynamicResource SidebarBackgroundBrush}"
                         BorderThickness="0"
                         Padding="12,12"
                         Margin="0,0,0,12"
@@ -709,7 +745,7 @@
                 </Border>
 
                 <!-- Subtle divider line -->
-                <Rectangle Height="1" 
+                <Rectangle x:Name="SidebarDivider" Height="1" 
                           Fill="{DynamicResource BorderBrush}" 
                           Opacity="0.2"
                           Margin="0,0,0,16"/>
@@ -729,11 +765,11 @@
                         </Style>
                     </Border.Style>
                     
-                    <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <!-- Each step container - wrapped in Button for navigation -->
-                            <Button Command="{Binding NavigateCommand}" 
+                            <Button Command="{Binding NavigateCommand}" Visibility="{Binding NavVisibility}" AutomationProperties.Name="{Binding Title}" FocusVisualStyle="{StaticResource ShellFocusVisual}"
                                     Background="Transparent" BorderThickness="0" Padding="0" Margin="0"
                                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                     Cursor="Hand">
@@ -744,7 +780,7 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="StepBorder" Property="Background" Value="{DynamicResource IconButtonHoverBrush}"/>
+                                                <Setter TargetName="StepBorder" Property="Background" Value="{DynamicResource SidebarStepHoverBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -759,10 +795,79 @@
                                     <RowDefinition Height="*"/>     <!-- Connector line -->
                                 </Grid.RowDefinitions>
 
+                                <!-- The current page's row in the Fluent look: a subtle fill and the accent pill (WinUI
+                                     NavigationView). Both brushes exist only in the Fluent palette, so in the Classic look
+                                     they resolve to nothing and this draws nothing. -->
+                                <!-- The Fluent look's hover: the same shape as the current-row fill, see-through over Mica. The
+                                     brush exists only in the Fluent palette (the Classic look hovers the whole step instead). -->
+                                <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" Margin="{DynamicResource SidebarStepRowMargin}" CornerRadius="4" IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SidebarRowHoverBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" Margin="{DynamicResource SidebarStepRowMargin}" CornerRadius="4" IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SidebarCurrentBackgroundBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <Border Grid.Column="0" Grid.Row="0" Width="3" Height="16" Margin="{DynamicResource SidebarStepRowMargin}" CornerRadius="1.5" HorizontalAlignment="Left" IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SidebarCurrentPillBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+
+                                <!-- A badge on the item (Set-UICanvasPageBadge): at the row's right end, or on the icon's
+                                     corner while the pane is collapsed to icons. -->
+                                <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" MinWidth="16" Height="16" CornerRadius="8" Padding="4,0" IsHitTestVisible="False"
+                                        HorizontalAlignment="Right" SnapsToDevicePixels="True">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Margin" Value="0,0,14,0"/>
+                                            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasBadge}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding BadgeKind}" Value="success"><Setter Property="Background" Value="{DynamicResource SuccessBrush}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding BadgeKind}" Value="warning"><Setter Property="Background" Value="{DynamicResource WarningBrush}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding BadgeKind}" Value="error"><Setter Property="Background" Value="{DynamicResource ErrorBrush}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                    <Setter Property="VerticalAlignment" Value="Top"/>
+                                                    <Setter Property="Margin" Value="0,1,2,0"/>
+                                                    <Setter Property="MaxWidth" Value="22"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding Badge}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource NavBadgeForegroundBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+
                                 <!-- Step circle and icon container -->
                                 <StackPanel Grid.Column="0" Grid.Row="0" 
                                             Orientation="Horizontal"
-                                            Margin="0,8,0,0"
+                                            Margin="{DynamicResource SidebarStepIconMargin}"
                                             VerticalAlignment="Center"
                                             HorizontalAlignment="Center">
                                     
@@ -972,8 +1077,8 @@
 
                                 <!-- Step text -->
                                 <Border Grid.Column="1" Grid.Row="0" 
-                                        Padding="12,8" 
-                                        Margin="0,8,0,0"
+                                        Padding="{DynamicResource SidebarStepTextPadding}" 
+                                        Margin="{DynamicResource SidebarStepRowMargin}"
                                         CornerRadius="4">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -1001,7 +1106,7 @@
                                                 <Style.Triggers>
                                                     <!-- Current: Bold with accent color -->
                                                     <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                        <Setter Property="FontWeight" Value="Bold"/>
+                                                        <Setter Property="FontWeight" Value="{DynamicResource SidebarCurrentFontWeight}"/>
                                                         <Setter Property="Foreground" Value="{DynamicResource SidebarHighlightBrush}"/>
                                                         <Setter Property="Opacity" Value="1"/>
                                                     </DataTrigger>
@@ -1033,7 +1138,7 @@
                     Padding="12,8"
                     HorizontalAlignment="Stretch"
                     Cursor="Hand"
-                    ToolTip="Collapse/Expand Sidebar">
+                    ToolTip="Collapse/Expand Sidebar" AutomationProperties.Name="Collapse or expand the navigation" FocusVisualStyle="{StaticResource ShellFocusVisual}">
                 <Button.Style>
                     <Style TargetType="Button">
                         <Setter Property="Margin" Value="0,8,0,0"/>
@@ -1086,14 +1191,14 @@
                     BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,0,1"
                     Visibility="{Binding ShowTopNavigation, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="8,0">
-                    <ItemsControl ItemsSource="{Binding Steps}" Margin="6,4">
+                <ScrollViewer x:Name="TopNavScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="8,0">
+                    <ItemsControl x:Name="TopNavItems" ItemsSource="{Binding Steps}" Margin="6,4" Focusable="False" IsTabStop="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Command="{Binding NavigateCommand}" Cursor="Hand" Margin="2,0"
+                                <Button Command="{Binding NavigateCommand}" Cursor="Hand" Margin="2,0" Visibility="{Binding NavVisibility}" AutomationProperties.Name="{Binding Title}" FocusVisualStyle="{StaticResource ShellFocusVisual}"
                                         Background="Transparent" BorderThickness="0" Padding="18,12">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
@@ -1124,7 +1229,30 @@
             </Border>
 
             <!-- Main Content Area - Full height for scrolling, with crossfade transition -->
-            <controls:TransitionContentControl Grid.Row="1" Content="{Binding CurrentPage}" Margin="20" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"/>
+            <!-- The status line (Set-UICanvasStatus): one line under the page, there only while it has text. -->
+            <Border Grid.Row="2" x:Name="StatusLine" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,5,16,6"
+                    Visibility="{Binding HasStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,1,8,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Setter Property="Fill" Value="{DynamicResource SecondaryForegroundBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="success"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="warning"><Setter Property="Fill" Value="{DynamicResource WarningBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="error"><Setter Property="Fill" Value="{DynamicResource ErrorBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock x:Name="StatusLineText" AutomationProperties.LiveSetting="Polite" Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource SecondaryForegroundBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <controls:TransitionContentControl Grid.Row="1" Focusable="False" IsTabStop="False" Content="{Binding CurrentPage}" Margin="20" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"/>
 
         </Grid>
         

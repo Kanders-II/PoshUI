@@ -15,7 +15,7 @@
         'Add-UICanvasProgressBar', 'Add-UICanvasConsole', 'Add-UICanvasImage', 'Add-UICanvasHyperlink',
         'Add-UICanvasBanner', 'Add-UICanvasToolbar', 'Add-UICanvasFooter', 'New-UICanvasWindow', 'Add-UICanvasIcon', 'Add-UICanvasBadge', 'Add-UICanvasXaml', 'Add-UICanvasRepeater', 'Add-UICanvasShortcut', 'New-UICanvasState', 'Watch-UICanvasState', 'Add-UICanvasDataGrid', 'Add-UICanvasTreeView', 'Add-UICanvasAutoSuggest', 'Add-UICanvasMarkdown', 'Add-UICanvasRectangle', 'Add-UICanvasEllipse', 'Add-UICanvasLine',
         'Add-UICanvasCard', 'Add-UICanvasPanel', 'Add-UICanvasExpander',
-        'Add-UICanvasTabs', 'Add-UICanvasTab', 'Add-UICanvasMenu', 'Add-UICanvasGridSplitter', 'Add-UICanvasViewbox',
+        'Add-UICanvasTabs', 'Add-UICanvasTab', 'Add-UICanvasCarousel', 'Add-UICanvasMenu', 'Add-UICanvasGridSplitter', 'Add-UICanvasViewbox',
         'Add-UICanvasMetricCard', 'Add-UICanvasStatusCard', 'Add-UICanvasTableCard', 'Add-UICanvasChartCard',
         'Add-UICanvasSeparator', 'Add-UICanvasDatePicker', 'Add-UICanvasProgressRing',
         'Add-UICanvasNumberBox', 'Add-UICanvasDropDownButton', 'Add-UICanvasRichEdit',
@@ -23,10 +23,11 @@
         'Add-UICanvasWorkflowStep', 'Add-UICanvasWorkflow', 'Add-UICanvasScriptCard', 'Add-UICanvasWizardNav', 'Add-UICanvasWizardSteps',
         'Add-UICanvasFolderPicker', 'Add-UICanvasFilePicker', 'Select-UICanvasFolder', 'Select-UICanvasFile',
         'Set-UICanvasValue', 'Set-UICanvasProperty', 'Get-UICanvasValue', 'Show-UICanvasPage', 'Submit-UICanvas',
-        'Lock-UICanvasNavigation', 'Unlock-UICanvasNavigation', 'Set-UICanvasState', 'Get-UICanvasState', 'Set-UICanvasTheme', 'Get-UICanvasTheme', 'New-PoshUIApp', 'Set-UICanvasAnimate', 'Start-UICanvasAsync', 'Stop-UICanvasAsync', 'Get-UICanvasAsync', 'Show-UICanvasToast', 'Show-UICanvasDialog', 'Show-UICanvasFlyout', 'Show-UICanvasWindow', 'Close-UICanvasWindow',
-        'Install-PoshUIVSCode'
+        'Lock-UICanvasNavigation', 'Unlock-UICanvasNavigation', 'Set-UICanvasState', 'Get-UICanvasState', 'Set-UICanvasTheme', 'Get-UICanvasTheme', 'Set-UICanvasPageBadge', 'Set-UICanvasStatus', 'New-PoshUIApp', 'Set-UICanvasAnimate', 'Start-UICanvasAsync', 'Stop-UICanvasAsync', 'Get-UICanvasAsync', 'Show-UICanvasToast', 'Show-UICanvasDialog', 'Show-UICanvasFlyout', 'Show-UICanvasWindow', 'Close-UICanvasWindow',
+        'Install-PoshUIVSCode',
+        'Show-PoshUIProject', 'New-PoshUIProject', 'Register-UIAction', 'Register-UIPageLoaded'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()
-    AliasesToExport   = @()
+    AliasesToExport   = @('Get-UIValue', 'Set-UIValue', 'Set-UIProperty', 'Show-UIPage', 'Start-UIAsync')
 }

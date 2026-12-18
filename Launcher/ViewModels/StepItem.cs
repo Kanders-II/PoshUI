@@ -68,7 +68,29 @@ namespace Launcher.ViewModels
         public bool HasIconPath => !string.IsNullOrEmpty(IconPath);
         
         public bool ShowConnector { get; set; }
+
+        /// <summary>A page kept out of the navigation (Add-UICanvasPage -Hidden); ParentTitle is the page whose item is
+        /// marked current while this one shows.</summary>
+        public bool IsHidden { get; set; }
+        public string ParentTitle { get; set; }
+        public System.Windows.Visibility NavVisibility { get { return IsHidden ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible; } }
         public string Tag { get; set; }
+
+        /// <summary>A short text on the item (Set-UICanvasPageBadge): a count, or a word. Empty: no badge. BadgeKind
+        /// picks its colour: '' (accent), 'success', 'warning' or 'error'.</summary>
+        private string _badge;
+        public string Badge
+        {
+            get { return _badge; }
+            set { if (_badge == value) return; _badge = value; OnPropertyChanged(nameof(Badge)); OnPropertyChanged(nameof(HasBadge)); }
+        }
+        public bool HasBadge { get { return !string.IsNullOrEmpty(_badge); } }
+        private string _badgeKind = "";
+        public string BadgeKind
+        {
+            get { return _badgeKind; }
+            set { var v = value ?? ""; if (_badgeKind == v) return; _badgeKind = v; OnPropertyChanged(nameof(BadgeKind)); }
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected virtual void OnPropertyChanged(string propertyName)

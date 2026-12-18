@@ -25,6 +25,7 @@ Show-PoshUICanvas | Out-Null                                     # 6. render & b
 ```
 New-PoshUICanvas -Title <string> [-Description <string>]
   [-Theme Light|Dark|Auto]                 # base theme mode (default Auto)
+  [-Look Classic|Fluent]                   # how the window is drawn (default Classic)
   [-Navigation None|Sidebar|Compact|Top]   # multi-page chrome (default None)
   [-SidebarHeaderText <s>] [-SidebarHeaderIcon <s>]
   [-WindowTitleIcon <s>] [-WindowTitleText <s>] [-AllowCancel <bool>]
@@ -37,12 +38,16 @@ New-PoshUICanvas -Title <string> [-Description <string>]
   must mark its buttons `shell:WindowChrome.IsHitTestVisibleInChrome="True"` (in an `Add-UICanvasXaml` island)
   or they won't receive clicks.
 - `-Navigation None` = single-page / free dashboard. `Sidebar`/`Top`/`Compact` add nav chrome for multi-page.
+- `-Look Fluent` draws the window, the navigation and every control the Windows 11 way, in light and dark,
+  with the Windows accent colour. Nothing else in the script changes. See
+  [05](05-theming.md#the-fluent-look).
 
 ## Pages — `Add-UICanvasPage`
 ```
 Add-UICanvasPage -Title <string> [-Description <s>] [-Icon <s>]
   [-Layout Canvas|Dock|Grid|Stack|VStack|HStack|Wrap]
   [-Columns <int>] [-ColumnWidths <s>] [-Spacing <double>] [-Padding <string>]
+  [-Hidden] [-Parent <page title>]         # a detail page, kept out of the navigation
 ```
 A page is a screen. Each page has a **layout root** that decides how its direct children are arranged:
 
@@ -58,6 +63,15 @@ A page is a screen. Each page has a **layout root** that decides how its direct 
 
 - **`-Spacing`** = gap between children (stack/grid/wrap). **`-Columns`** = column count for Grid.
 - ⚠️ Avoid `-Padding` on the page with stack layouts (can blank the page). Use a child `Margin` instead.
+- **`-Hidden`** keeps a page out of the navigation pane or top bar: a detail page you open with
+  `Show-UICanvasPage '<title>'`. **`-Parent '<page title>'`** names the page whose navigation item stays
+  selected while the hidden page is on show.
+  ```powershell
+  Add-UICanvasPage -Title 'Servers' -Icon 'E7F4' -Layout VStack | Out-Null
+  Add-UICanvasButton 'Open web-01' -Action { Show-UICanvasPage 'Server details' }
+  Add-UICanvasPage -Title 'Server details' -Hidden -Parent 'Servers' -Layout VStack | Out-Null
+  Add-UICanvasButton 'Back' -Action { Show-UICanvasPage -Back }
+  ```
 
 ## Containers (nest controls)
 Containers group and lay out child controls via a **`-Children { }`** scriptblock. Inside the block you call
@@ -78,6 +92,42 @@ Add-UICanvasCard -Layout VStack -Spacing 12 -Padding 18 -Children {
 
 Both Card and Panel accept: `-Layout`, `-Columns`, `-ColumnWidths`, `-Spacing`, `-Padding`, `-Background`,
 `-CornerRadius`, plus the universal `-Name`/`-X`/`-Y`/`-Width`/`-Height`/`-ZIndex`/`-Properties`.
+
+### Card and panel backgrounds
+A card or panel can carry a gradient or a picture behind its content. These are `-Properties` keys:
+
+| Key | Effect |
+|-----|--------|
+| `GradientFrom`, `GradientTo` | A two-colour gradient background. Both are needed. Hex, or a theme key in braces ([05](05-theming.md#theme-keys-as-colours)). |
+| `GradientAngle` | Degrees: `0` = left to right, `90` = top to bottom. Default `45` (corner to corner). |
+| `BackgroundImage` | A picture behind the content. `BackgroundStretch` sets how it scales (default `UniformToFill`). |
+| `BackgroundOpacity` | `0`..`1`. Below `1` the picture is laid over the card's own colour or gradient, so it reads as a faded picture on the card and the page does not show through. |
+| `ClipContent` | `$true` cuts the content to the rounded corners. Use it with `-Padding 0` when a picture runs to the edge of a rounded card. |
+
+```powershell
+# a gradient banner
+Add-UICanvasCard -Layout VStack -Padding 32 -Properties @{
+    CornerRadius = 20; GradientFrom = '#4F46E5'; GradientTo = '#C026D3'; GradientAngle = 0
+} -Children { Add-UICanvasLabel 'Release 4.2 is out' -FontSize 28 -FontWeight SemiBold -Foreground '#FFFFFF' }
+
+# a faded picture over the card colour
+Add-UICanvasCard -Layout VStack -Padding 24 -Properties @{
+    BackgroundImage = 'C:\assets\hero.png'; BackgroundOpacity = 0.25; CornerRadius = 16
+} -Children { Add-UICanvasLabel 'Quarterly review' -FontSize 22 }
+
+# a picture that runs to the card's rounded edge
+Add-UICanvasCard -Layout Grid -ColumnWidths '300,*' -Padding 0 -Properties @{ CornerRadius = 16; ClipContent = $true } -Children {
+    Add-UICanvasImage -Source 'C:\assets\hero.png' -Height 240 -Properties @{ Stretch = 'UniformToFill' }
+    Add-UICanvasLabel 'Text beside the picture' -Properties @{ Margin = '28'; VAlign = 'Center' }
+}
+```
+
+![A card with a gradient background](/images/fluent/carousel-slide-gradient.png)
+
+![A card whose picture is cut to its rounded corners](/images/fluent/carousel-slide-clipped.png)
+
+On a plain panel (no `-Card`) the gradient and the picture work the same way; give it a `CornerRadius` if the
+corners should be round.
 
 > ⚠️ **`$Name` shadowing:** container cmdlets declare a `-Name` parameter, so a *function-local* `$Name` you
 > defined outside is shadowed to empty **inside** the `-Children` block. Alias before the block:
@@ -110,7 +160,10 @@ A hashtable of extra, lower-level rendering options passed straight to the rende
 | `HoverScaleMs` | ms (number, default 140) | Duration of the `HoverScale` ease. |
 | `BackgroundImage` | path | Raster background for a container. |
 | `BackgroundStretch` | `Uniform\|UniformToFill\|Fill\|None` | How the background image scales. |
-| `BackgroundOpacity` | 0..1 | Background image opacity. |
+| `BackgroundOpacity` | 0..1 | Background image opacity. Below 1 the picture sits over the card's colour or gradient. |
+| `GradientFrom` / `GradientTo` / `GradientAngle` | colour, colour, degrees | Gradient background on a card or panel (see Containers above). |
+| `ClipContent` | `$true` | Cut a card's or panel's content to its rounded corners. |
+| `TextTrimming` | `CharacterEllipsis\|WordEllipsis` | On a label: text that does not fit ends in an ellipsis. Pair with `TextWrapping = 'NoWrap'` for one line. |
 | `Stagger` | ms (number) | On a container: children fade/slide in, staggered by N ms each. |
 | `Scroll` | `$true` | Wrap a container's content in an auto-hiding scroll viewer. |
 | `ContentAlign` | `Left\|Center\|Right` | Button content alignment. |

@@ -30,7 +30,11 @@
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#121212"/>
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#1A1A1A"/>
     <SolidColorBrush x:Key="SidebarTextBrush" Color="#D6D6D6"/>
-    <SolidColorBrush x:Key="SidebarHighlightBrush" Color="#3B82F6"/>
+    <FontWeight x:Key="SidebarCurrentFontWeight">Bold</FontWeight>   <!-- the current page in the sidebar; the Fluent look sets Normal -->
+    <Thickness x:Key="SidebarStepRowMargin">0,8,0,0</Thickness>   <!-- a sidebar page row's spacing; the Fluent look tightens these to Windows 11's -->
+    <Thickness x:Key="SidebarStepIconMargin">0,8,0,0</Thickness>
+    <Thickness x:Key="SidebarStepTextPadding">12,8</Thickness>
+        <SolidColorBrush x:Key="SidebarHighlightBrush" Color="#3B82F6"/>
     <SolidColorBrush x:Key="ContentBackgroundBrush" Color="#1E1E1E"/>
     <!-- Use the global BorderBrush defined above from BorderColor -->
 
@@ -49,6 +53,7 @@
 
     <!-- Subtle overlays for icon-only buttons (dark theme) -->
     <SolidColorBrush x:Key="IconButtonHoverBrush" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="SidebarStepHoverBrush" Color="#33FFFFFF"/>   <!-- a sidebar step under the pointer; the Fluent look hovers the row instead -->
     <SolidColorBrush x:Key="IconButtonCheckedBrush" Color="#55FFFFFF"/>
 
     <!-- Disabled input background for dark theme -->
@@ -90,6 +95,7 @@
     <SolidColorBrush x:Key="PrimaryDarkerBrush" Color="{StaticResource PrimaryDarkerColor}"/>
     <SolidColorBrush x:Key="PrimaryLightBrush" Color="{StaticResource PrimaryLightColor}"/>
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}"/>
+    <SolidColorBrush x:Key="NavBadgeForegroundBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}"/>

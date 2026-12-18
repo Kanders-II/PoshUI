@@ -72,10 +72,57 @@ Add-UICanvasButton 'Add' -Action {
 ## Navigation (multi-page)
 ```powershell
 Show-UICanvasPage 'Review'            # navigate by page title (or index)
+Show-UICanvasPage -Back               # the page that was on show before this one
 Submit-UICanvas                       # close the window & finalize the result set
 Lock-UICanvasNavigation               # disable back-tracking (e.g. after starting a destructive run)
 Unlock-UICanvasNavigation
 ```
+
+### Going back
+`Show-UICanvasPage -Back` returns to the page the user came from, however they got here: a navigation item, a
+button, or another `Show-UICanvasPage`. It returns `$true` when it moved and `$false` when there is no earlier
+page or navigation is locked.
+
+In the Fluent look (`New-PoshUICanvas -Look Fluent`) the title bar also shows a **Back button** that does the
+same. It is dimmed while there is nowhere to go back to and while navigation is locked. The Classic look has
+no such button, and neither does a window with `-HideTitleBar`, so give those a button of their own:
+```powershell
+Add-UICanvasButton 'Back' -Style Subtle -Action { Show-UICanvasPage -Back }
+```
+This pairs with a detail page declared `Add-UICanvasPage -Hidden -Parent '<page>'`
+(see [01](01-architecture-and-authoring.md)): open it with `Show-UICanvasPage`, leave it with Back.
+
+### A badge on a page's navigation item
+```
+Set-UICanvasPageBadge [-Page] <page title> [[-Value] <text or number>] [-Severity Accent|Success|Warning|Error]
+```
+Puts a short text on a page's item in the navigation: a count, or a word such as `New`. Leave `-Value` out
+(or pass an empty string) to remove it. `-Severity` colours it; `Accent` is the default.
+```powershell
+Set-UICanvasPageBadge -Page 'Alerts' -Value 3 -Severity Warning   # 3 on the Alerts item
+Set-UICanvasPageBadge -Page 'Alerts'                              # gone
+```
+- The page is found by its title. A title that matches no page writes a warning to the engine log.
+- The badge shows on the navigation pane (`-Navigation Sidebar` or `Compact`) in both looks, and on the top
+  bar (`-Navigation Top`) in the Fluent look. When the pane is collapsed to icons it sits on the icon's corner.
+
+### The status line
+```
+Set-UICanvasStatus [[-Text] <string>] [-Severity Info|Success|Warning|Error]
+```
+One line of text along the bottom of the window, under the page. It is there only while it has text: call
+`Set-UICanvasStatus` with no text to hide it. It belongs to the window, so it stays put as the user moves
+between pages. `Success`, `Warning` and `Error` put a coloured dot before the text; `Info` (the default) is
+plain text.
+```powershell
+Add-UICanvasButton 'Run report' -Async -Action {
+    Set-UICanvasStatus 'Running: disk report'
+    $rows = Get-DiskReport                    # your own function, from -Backend
+    Set-UICanvasStatus ("Disk report finished: {0} volumes" -f @($rows).Count) -Severity Success
+}
+```
+
+![A page badge on the navigation pane, the status line under the page, and the Back button in the title bar](/images/fluent/shell-badge-status-back.png)
 
 ## Async / non-blocking work (the async lane)
 ```powershell

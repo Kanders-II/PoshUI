@@ -63,6 +63,9 @@ namespace Launcher.Models
         [DataMember(Name = "SidebarHeaderIconOrientation")]
         public string SidebarHeaderIconOrientation { get; set; }
 
+        [DataMember(Name = "Look")]
+        public string Look { get; set; }   // Classic (default) or Fluent: the control styles and palette
+
         [DataMember(Name = "Theme")]
         public string Theme { get; set; }
 
@@ -134,6 +137,14 @@ namespace Launcher.Models
 
         [DataMember(Name = "Icon")]
         public string Icon { get; set; }
+
+        // A page kept out of the navigation (a detail page reached from a button); Parent names the page whose
+        // navigation item stays selected while it shows.
+        [DataMember(Name = "Hidden")]
+        public bool Hidden { get; set; }
+
+        [DataMember(Name = "Parent")]
+        public string Parent { get; set; }
 
         [DataMember(Name = "Layout")]
         public string Layout { get; set; }

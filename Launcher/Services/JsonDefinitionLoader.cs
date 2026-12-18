@@ -62,6 +62,7 @@ namespace Launcher.Services
                 branding.SidebarHeaderIcon = definition.Branding.SidebarHeaderIcon ?? definition.Branding.SidebarHeaderIconPath;
                 branding.SidebarHeaderIconOrientation = definition.Branding.SidebarHeaderIconOrientation ?? "Left";
                 branding.Theme = definition.Branding.Theme ?? "Auto";
+                branding.Look = definition.Branding.Look;
                 branding.ThemeOverrides = definition.Branding.ThemeOverrides;
                 branding.ThemeOverridesLight = definition.Branding.ThemeOverridesLight;
                 branding.ThemeOverridesDark = definition.Branding.ThemeOverridesDark;
@@ -103,6 +104,7 @@ namespace Launcher.Services
                     Order = stepJson.Order > 0 ? stepJson.Order : ++order,
                     PageType = canvas ? "Canvas" : "Error",
                     IconPath = stepJson.Icon,
+                    Hidden = stepJson.Hidden, Parent = stepJson.Parent,
                     Parameters = new List<ParameterInfo>(),
                     // The raw control definitions go straight through; CanvasView renders them via CanvasControlFactory.
                     Controls = (System.Collections.IList)stepJson.Controls,

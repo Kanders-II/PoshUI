@@ -15,7 +15,7 @@ is the ground truth the engine-side `[unused property]` warning checks against.
 | Style | `Background` `FontFamily` `FontSize` `FontWeight` `Foreground` `HAlign` `HorizontalAlignment` `Margin` `Opacity` `VAlign` `VerticalAlignment` |
 | Glow | `Fill` `Foreground` `Glow` `GlowPulse` `GlowRadius` |
 | Geometry (top-level fields, not Properties) | `X` `Y` `Width` `Height` `ZIndex` |
-| Container-only | `Background` `BackgroundImage` `BackgroundOpacity` `BackgroundStretch` `Columns` `ColumnWidths` `CornerRadius` `HoverBackground` `Layout` `Padding` `Scroll` `SelectedIndex` `Stagger` `Stretch` `StretchDirection` |
+| Container-only | `Background` `BackgroundImage` `BackgroundOpacity` `BackgroundStretch` `ClipContent` `Columns` `ColumnWidths` `CornerRadius` `GradientAngle` `GradientFrom` `GradientTo` `HoverBackground` `Layout` `Padding` `Scroll` `SelectedIndex` `Stagger` `Stretch` `StretchDirection` |
 | Read off a CHILD by its parent (Grid/Dock) | `Column` `ColumnSpan` `Dock` `Row` `RowSpan` |
 
 **Layouts** (case-insensitive; anything else falls back to absolute Canvas): `dock`, `grid`, `horizontal`, `hstack`, `stack`, `vertical`, `vstack`, `wrap`.
@@ -57,9 +57,13 @@ Add-UICanvasPanel -Layout VStack -Spacing 8 -Children { Add-UICanvasLabel 'Insid
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | Int32 |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | Double |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `HoverScale` | String |  |
 | `HoverScaleMs` | String |  |
@@ -91,9 +95,13 @@ Add-UICanvasCard -Layout VStack -Spacing 8 -Children { Add-UICanvasLabel 'Card' 
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | Int32 |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | Double |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `HoverScale` | String |  |
 | `HoverScaleMs` | String |  |
@@ -120,9 +128,13 @@ Engine spelling of a plain Panel. No cmdlet emits it; Add-UICanvasControl -Type 
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `HoverScale` | String |  |
 | `HoverScaleMs` | String |  |
@@ -147,9 +159,13 @@ Engine spelling of a Card (gets card chrome). No cmdlet emits it; prefer Add-UIC
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `HoverScale` | String |  |
 | `HoverScaleMs` | String |  |
@@ -179,9 +195,13 @@ Add-UICanvasExpander -Label 'More' -IsExpanded $false -Children { Add-UICanvasLa
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | Double |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -205,9 +225,13 @@ Engine type 'CardExpander'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -230,9 +254,13 @@ Engine type 'Stack'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -255,9 +283,13 @@ Engine type 'VStack'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -280,9 +312,13 @@ Engine type 'HStack'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -305,9 +341,13 @@ Engine type 'Grid'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -330,9 +370,13 @@ Engine type 'Wrap'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -355,9 +399,13 @@ Engine type 'Dock'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -385,9 +433,13 @@ Add-UICanvasTabs -Name tabs1 -Children { Add-UICanvasTab 'One' -Children { Add-U
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -410,9 +462,13 @@ Engine type 'TabControl'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -440,9 +496,13 @@ Add-UICanvasTab 'Tab' -Children { Add-UICanvasLabel 'content' }
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | Int32 |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String | VStack \| HStack \| Grid \| Wrap \| Canvas |
 | `Padding` | Object |  |
@@ -467,9 +527,13 @@ Engine type 'TabItem'. No authoring cmdlet emits it directly.
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String |  |
 | `Padding` | String |  |
@@ -497,9 +561,13 @@ Add-UICanvasViewbox -Stretch Uniform -Children { Add-UICanvasLabel 'Scaled' -Fon
 | `BackgroundImage` | String |  |
 | `BackgroundOpacity` | String |  |
 | `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
 | `Columns` | String |  |
 | `ColumnWidths` | String |  |
 | `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
 | `HoverBackground` | String |  |
 | `Layout` | String | VStack \| HStack \| Grid \| Wrap \| Canvas |
 | `Padding` | String |  |
@@ -509,6 +577,75 @@ Add-UICanvasViewbox -Stretch Uniform -Children { Add-UICanvasLabel 'Scaled' -Fon
 | `Stretch` | String | Uniform \| Fill \| UniformToFill \| None |
 | `StretchDirection` | String | Both \| UpOnly \| DownOnly |
 | `Spacing` * | Double |  |
+
+<sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
+
+### `Carousel`
+
+One slide on show at a time; each direct child is a slide. Value is the index of the slide on show.
+
+Cmdlet: `Add-UICanvasCarousel` - container
+
+```powershell
+Add-UICanvasCarousel -Name carousel1 -Children { Add-UICanvasCard -Children { Add-UICanvasLabel 'One' }; Add-UICanvasCard -Children { Add-UICanvasLabel 'Two' } }
+```
+
+| Property | Type | Values |
+|---|---|---|
+| `Background` | String |  |
+| `BackgroundImage` | String |  |
+| `BackgroundOpacity` | String |  |
+| `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
+| `Columns` | String |  |
+| `ColumnWidths` | String |  |
+| `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
+| `HoverBackground` | String |  |
+| `Layout` | String |  |
+| `Padding` | String |  |
+| `Scroll` | String |  |
+| `SelectedIndex` | Int32 |  |
+| `Stagger` | String |  |
+| `Stretch` | String |  |
+| `StretchDirection` | String |  |
+| `AutoAdvance` * | Double |  |
+| `NoLoop` * | SwitchParameter |  |
+| `HidePips` * | SwitchParameter |  |
+| `HideArrows` * | SwitchParameter |  |
+| `Transition` * | String | Slide \| Fade \| Entrance \| DrillIn \| None |
+| `Vertical` * | SwitchParameter |  |
+
+<sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
+
+### `FlipView`
+
+Engine type 'FlipView'. No authoring cmdlet emits it directly.
+
+
+| Property | Type | Values |
+|---|---|---|
+| `Background` | String |  |
+| `BackgroundImage` | String |  |
+| `BackgroundOpacity` | String |  |
+| `BackgroundStretch` | String |  |
+| `ClipContent` | String |  |
+| `Columns` | String |  |
+| `ColumnWidths` | String |  |
+| `CornerRadius` | String |  |
+| `GradientAngle` | String |  |
+| `GradientFrom` | String |  |
+| `GradientTo` | String |  |
+| `HoverBackground` | String |  |
+| `Layout` | String |  |
+| `Padding` | String |  |
+| `Scroll` | String |  |
+| `SelectedIndex` | String |  |
+| `Stagger` | String |  |
+| `Stretch` | String |  |
+| `StretchDirection` | String |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 
@@ -530,6 +667,7 @@ Add-UICanvasLabel 'Label' -Name lbl1
 | `FontWeight` | String |  |
 | `Foreground` | String |  |
 | `Selectable` | String |  |
+| `TextTrimming` | String |  |
 | `Bind` * | String |  |
 | `Clock` * | String |  |
 | `ClockStop` * | String |  |
@@ -607,6 +745,7 @@ Add-UICanvasImage -Source 'C:\path\logo.png' -Width 64 -Height 64
 
 | Property | Type | Values |
 |---|---|---|
+| `CornerRadius` | String |  |
 | `Stretch` | String |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
@@ -804,9 +943,11 @@ Add-UICanvasListBox -Name list1 -Choices @('A','B','C')
 | Property | Type | Values |
 |---|---|---|
 | `ItemIcons` | String[] |  |
+| `SelectionMode` | String |  |
 | `Bind` * | String |  |
 | `DependsOn` * | String[] |  |
 | `OptionsScript` * | ScriptBlock |  |
+| `Multiple` * | SwitchParameter |  |
 
 <sub>* = a cmdlet parameter the module folds into the bag; the factory reads it under another path.</sub>
 

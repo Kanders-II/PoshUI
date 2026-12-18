@@ -4,7 +4,7 @@ All notable changes to the PoshUI project are documented here.
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-11-08
+## [2.0.0] - 2026-12-17
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
 compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
@@ -51,6 +51,9 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   engine signature line were repeated on every page build (dozens of times in one session); each now appears once.
 - **A label honours `TextWrapping`.** Labels still wrap by default; `-Properties @{ TextWrapping = 'NoWrap' }`
   turns it off.
+- A `BackgroundImage` with `BackgroundOpacity` below 1 is laid over the card's own colour or gradient. Before,
+  it replaced the colour and faded to whatever was behind the card.
+- DataGrid cells with `-Columns` end in an ellipsis when the text does not fit.
 
 ### Added
 - **The async lane, as a contract.** `-Async` on `Add-UICanvasButton`, `Add-UICanvasShortcut`,
@@ -95,6 +98,53 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   project with that file, defines an empty stand-in (same name and parameters, no body) for each backend
   function, so the editor completes them. Nothing in the backend runs in the editor; a second run replaces the
   block and leaves the rest of the profile alone.
+- **Projects: XAML pages with a script beside each.** `Show-PoshUIProject <folder>` runs an app that is a folder:
+  `Pages\<Name>.xaml` is a page and `Pages\<Name>.ps1` says what its named elements do. `App.psd1` (optional) holds
+  the title, look, page list, `Library` function files and colours. `New-PoshUIProject` writes a starter folder. The
+  look's control styles apply to plain `<Button>`, `<TextBox>`, `<ListBox>` and the other common controls. A page
+  file cannot hold code: markup that reaches .NET types by name is refused at every trust level.
+- **`Register-UIAction`** (in a page script) runs a script on a named element's own event, or on any event by name
+  (`Register-UIAction NameBox KeyDown { ... }`). The script sees `$UIEvent` (Name, Event, Value, Args, Page).
+  **`Register-UIPageLoaded`** runs a script every time the page is shown. Each page script has its own scope.
+- **Keyboard and screen readers.** Navigation items and the title-bar buttons have names a screen reader says. The
+  Fluent look draws a focus ring on every control when focus comes from the keyboard (buttons, check boxes, radio
+  buttons, toggles, tabs, sliders, combo boxes, list and tree items, expanders), and the shell draws one on its own
+  buttons. Tab no longer stops on the page's scroll area or on the navigation list itself, and skips Minimize,
+  Maximize and Close. The arrow keys move between navigation items. Alt+Left goes back.
+- **Announcements.** A toast and the status line are read out by a screen reader as they appear (an error at once).
+  A text marked `AutomationProperties.LiveSetting` in a XAML page is announced when `Set-UICanvasProperty` or
+  `Set-UICanvasValue` changes it. A project page whose inputs have no name for a screen reader is reported in the log.
+- **Short runtime names:** `Get-UIValue`, `Set-UIValue`, `Set-UIProperty`, `Show-UIPage`, `Start-UIAsync`.
+- **Templated lists.** `Set-UICanvasProperty <list> ItemsSource <rows>` on a list that has an `ItemTemplate` gives
+  the template rows that bind by name at any depth, lists inside rows included (`{Binding Name}`, `{Binding [Name]}`).
+  A `DataGrid` or a list with no template gets a flat table as before. Setting `ItemsSource` now also works under
+  strict trust.
+- **The Fluent look.** `New-PoshUICanvas -Look Fluent` draws the window, the navigation and the controls the
+  Windows 11 way: the Windows 11 light and dark colours, the Windows accent colour, Segoe UI Variable, and Mica
+  behind the window on Windows 11 22H2 or later. `-Look Classic` stays the default and is unchanged. `-Theme`,
+  the title-bar toggle and `Set-UICanvasTheme` work as before. `Set-UITheme @{ AccentColor = ... }` sets a
+  custom accent, and `-Light`/`-Dark` sets give your own colours per mode. `POSHUI_FLUENT_MICA=0` turns Mica off;
+  `POSHUI_FLUENT_ACCENT=default` uses Windows' default blue.
+- **Theme keys as colours.** A colour written as a theme key in braces (`-Foreground '{SuccessBrush}'`) follows
+  light and dark, the look and `Set-UITheme`. It works wherever a control takes a colour, including chart
+  series and gradient ends.
+- **`Set-UITheme` takes resource keys.** A key that ends in `Brush` (for example `FluentControlFillBrush`) is
+  applied as it is, for colours no slot covers. New key `NavBadgeForegroundBrush`.
+- **`Add-UICanvasCarousel`.** One slide on show at a time; each direct child is a slide. Its value is the
+  index of the slide (`Get-UICanvasValue`, `Set-UICanvasValue`, `-OnChange`). Options: `-SelectedIndex`,
+  `-AutoAdvance <seconds>`, `-NoLoop`, `-HidePips`, `-HideArrows`, `-Vertical` and
+  `-Transition Slide|Fade|Entrance|DrillIn|None`.
+- **`Set-UICanvasPageBadge`** puts a count or a word on a page's navigation item, and **`Set-UICanvasStatus`**
+  shows one line of status under the page.
+- **Back.** `Show-UICanvasPage -Back` returns to the page shown before. The Fluent look adds a Back button to
+  the title bar.
+- **Detail pages.** `Add-UICanvasPage -Hidden` keeps a page out of the navigation; `-Parent` names the page
+  whose navigation item stays selected while it shows.
+- **Card and panel backgrounds.** `GradientFrom` / `GradientTo` / `GradientAngle` for a two-colour gradient,
+  and `ClipContent` to cut the content to the rounded corners.
+- **Rounded pictures.** `CornerRadius` on `Add-UICanvasImage`; half the size or more gives a circle.
+- **Label `TextTrimming`** (`CharacterEllipsis` or `WordEllipsis`): text that does not fit ends in an ellipsis.
+- **`Add-UICanvasListBox -Multiple`**: several items can be picked; the value is the picked items.
 
 ### Fixed
 - **A password field shows its placeholder.** `Add-UICanvasPassword -Placeholder` always sent the hint, but the

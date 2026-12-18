@@ -100,6 +100,13 @@ namespace Launcher.ViewModels
 
                 int previousStep = _currentStep;
                 _currentStep = value;
+                // The Back button's history: every page left, except when Back itself is what moved.
+                if (!_goingBack && previousStep >= 1)
+                {
+                    _pageHistory.Add(previousStep);
+                    if (_pageHistory.Count > 100) _pageHistory.RemoveAt(0);
+                    OnPropertyChanged(nameof(CanGoBack));
+                }
                 OnPropertyChanged(nameof(CurrentStep));
 
                 _currentPageIndex = _currentStep - 1;
@@ -113,6 +120,55 @@ namespace Launcher.ViewModels
                 }
 
             }
+        }
+
+        // ── Back (the Fluent look's title-bar button, Show-UICanvasPage -Back) ─────────────────────────────────
+        private readonly List<int> _pageHistory = new List<int>();
+        private bool _goingBack;
+        public bool CanGoBack { get { return _pageHistory.Count > 0 && !_canvasNoBack; } }
+        private ICommand _goBackCommand;
+        public ICommand GoBackCommand { get { return _goBackCommand ?? (_goBackCommand = new RelayCommand(_ => GoBack())); } }
+
+        /// <summary>Shows the page that was on screen before this one. False when there is none (or navigation is
+        /// locked): nothing moves.</summary>
+        public bool GoBack()
+        {
+            if (_canvasNoBack || Steps == null) return false;
+            while (_pageHistory.Count > 0)
+            {
+                int step = _pageHistory[_pageHistory.Count - 1];
+                _pageHistory.RemoveAt(_pageHistory.Count - 1);
+                if (step < 1 || step > Steps.Count || step == _currentStep) continue;
+                _goingBack = true;
+                try { CurrentStep = step; } finally { _goingBack = false; }
+                OnPropertyChanged(nameof(CanGoBack));
+                return true;
+            }
+            OnPropertyChanged(nameof(CanGoBack));
+            return false;
+        }
+
+        /// <summary>Set-UICanvasPageBadge: a short text on a page's navigation item; empty clears it.</summary>
+        public void SetPageBadge(string page, string text, string kind)
+        {
+            if (Steps == null || string.IsNullOrWhiteSpace(page)) return;
+            StepItem item = null;
+            foreach (var s in Steps) if (s != null && string.Equals(s.Title, page.Trim(), StringComparison.OrdinalIgnoreCase)) { item = s; break; }
+            if (item == null) { LoggingService.Warn("Set-UICanvasPageBadge: no page titled '" + page + "'.", component: "MainWindowViewModel"); return; }
+            item.BadgeKind = (kind ?? "").Trim().ToLowerInvariant();
+            item.Badge = text ?? "";
+        }
+
+        // ── Status line (Set-UICanvasStatus): one line under the page, shown while it has text ────────────────
+        private string _statusText = "";
+        public string StatusText { get { return _statusText; } }
+        private string _statusKind = "";
+        public string StatusKind { get { return _statusKind; } }
+        public bool HasStatus { get { return !string.IsNullOrEmpty(_statusText); } }
+        public void SetStatus(string text, string kind)
+        {
+            _statusText = text ?? ""; _statusKind = (kind ?? "").Trim().ToLowerInvariant();
+            OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusKind)); OnPropertyChanged(nameof(HasStatus));
         }
 
         public string SidebarHeaderIconOrientation
@@ -206,6 +262,10 @@ namespace Launcher.ViewModels
             catch (System.Exception ex) { LoggingService.Warn("ApplyBrandingWindowSize failed: " + ex.Message, component: "MainWindowViewModel"); }
         }
 
+        // The -Navigation choice sets the pane's collapsed/expanded state once; after that the pane's menu button owns it, so a page
+        // change (which re-applies the chrome) no longer re-expands a pane the user collapsed, or the reverse.
+        private bool _navCollapseApplied;
+
         private void ReapplyFreeformNavigationState()
         {
             if (!IsFreeformMode || string.IsNullOrEmpty(_canvasNavigation)) return;
@@ -219,7 +279,7 @@ namespace Launcher.ViewModels
             else if (nav.Equals("Compact", StringComparison.OrdinalIgnoreCase))
             {
                 IsSidebarHidden = false;
-                IsSidebarCollapsed = true;
+                if (!_navCollapseApplied) { IsSidebarCollapsed = true; _navCollapseApplied = true; }
                 ShowTopNavigation = false;
             }
             else if (nav.Equals("Top", StringComparison.OrdinalIgnoreCase))
@@ -230,7 +290,7 @@ namespace Launcher.ViewModels
             else // Sidebar (full)
             {
                 IsSidebarHidden = false;
-                IsSidebarCollapsed = false;
+                if (!_navCollapseApplied) { IsSidebarCollapsed = false; _navCollapseApplied = true; }
                 ShowTopNavigation = false;
             }
         }
@@ -356,7 +416,10 @@ namespace Launcher.ViewModels
                 _canvasBridge = new Launcher.Controls.CanvasBridge(System.Windows.Application.Current.Dispatcher, _definitionFile);
                 _canvasBridge.ResultSink = ResultSink;
                 _canvasBridge.PageNavigator = NavigateToCanvasPage;
-                _canvasBridge.NavLocker = on => _canvasNoBack = on;
+                _canvasBridge.NavLocker = on => { _canvasNoBack = on; OnPropertyChanged(nameof(CanGoBack)); };
+                _canvasBridge.BackNavigator = GoBack;
+                _canvasBridge.PageBadgeSetter = SetPageBadge;
+                _canvasBridge.StatusSetter = SetStatus;
                 _canvasBridge.ThemeSetter = SetBaseTheme;
                 _canvasBridge.Submitter = () =>
                 {
@@ -411,8 +474,10 @@ namespace Launcher.ViewModels
 
             if (idx >= 0 && idx < count)
             {
-                _currentPageIndex = idx;
-                UpdateCurrentPage();
+                // Through CurrentStep, so the navigation follows a page shown from a script: its item (or a hidden
+                // page's parent) is marked current, and the pane's own next click starts from the right page.
+                if (_currentStep == idx + 1) { _currentPageIndex = idx; UpdateCurrentPage(); }
+                else CurrentStep = idx + 1;
             }
         }
 
@@ -649,6 +714,8 @@ namespace Launcher.ViewModels
                         IconPath = iconFilePath,
                         ShowConnector = stepNumber < _wizardSteps.Count,
                         IsCurrent = (stepNumber == 1),
+                        IsHidden = step.Hidden,
+                        ParentTitle = step.Parent,
                         NavigateCommand = new RelayCommand(_ => NavigateToStep(currentStepNum))
                     });
                     stepNumber++;
@@ -940,6 +1007,7 @@ namespace Launcher.ViewModels
                     }
                     // Before the theme is applied, so the very first apply already translates author colours.
                     Launcher.Controls.CanvasTheme.SetColorMap(branding.ThemeColorMap, branding.ThemeColorMapMode, branding.ThemeColorMapKeepGlow);
+                    Launcher.Controls.CanvasLook.Set(branding.Look);   // before the theme: the Fluent palette goes in with it
                     if (!string.IsNullOrWhiteSpace(branding.Theme) || (branding.ThemeOverrides != null && branding.ThemeOverrides.Count > 0)
                         || (branding.ThemeOverridesLight != null && branding.ThemeOverridesLight.Count > 0)
                         || (branding.ThemeOverridesDark != null && branding.ThemeOverridesDark.Count > 0))
@@ -999,19 +1067,22 @@ namespace Launcher.ViewModels
         {
             if (Steps == null || !Steps.Any()) return;
 
+            // The page on screen decides, not the caller's numbers: the first call is posted at startup and can land
+            // after a script has already moved to another page, which left two items marked.
+            if (_currentStep >= 1 && _currentStep <= Steps.Count) currentStep = _currentStep;
             int currentZeroBased = currentStep - 1;
-            int previousZeroBased = previousStep - 1;
-
-            if (previousZeroBased >= 0 && previousZeroBased < Steps.Count)
-            {
-                var prevItem = Steps[previousZeroBased];
-                if (prevItem != null) prevItem.IsCurrent = false;
-            }
+            foreach (var s in Steps) s.IsCurrent = false;
 
             if (currentZeroBased >= 0 && currentZeroBased < Steps.Count)
             {
                 var currentItem = Steps[currentZeroBased];
-                if (currentItem != null) currentItem.IsCurrent = true;
+                if (currentItem != null)
+                {
+                    currentItem.IsCurrent = true;
+                    // A hidden page (Add-UICanvasPage -Hidden -Parent) keeps its section selected in the navigation.
+                    if (currentItem.IsHidden && !string.IsNullOrEmpty(currentItem.ParentTitle))
+                        foreach (var s in Steps) if (!s.IsHidden && string.Equals(s.Title, currentItem.ParentTitle, StringComparison.OrdinalIgnoreCase)) s.IsCurrent = true;
+                }
             }
             else
             {
@@ -1173,6 +1244,9 @@ namespace Launcher.ViewModels
                     var newDict = new ResourceDictionary { Source = new Uri(themePath, UriKind.Relative) };
                     merged.Insert(0, newDict);
                     LoggingService.Info($"Base theme applied: {themeLabel ?? "Light"} -> {themePath}", component: "MainWindowViewModel");
+
+                    // -Look Fluent: the Windows 11 palette for this mode, over the base and under Set-UITheme's slots.
+                    Launcher.Controls.CanvasLook.ApplyResources(merged, themePath.EndsWith("/Assets/DarkTheme.xaml", StringComparison.OrdinalIgnoreCase));
                     
                     // Apply theme overrides from Set-UITheme hashtable via ThemeBuilder
                     if (overrides != null && overrides.Count > 0)

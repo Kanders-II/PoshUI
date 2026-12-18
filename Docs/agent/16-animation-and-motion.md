@@ -20,6 +20,7 @@ Prefer these. They theme correctly, they survive layout changes, and they cost y
 | `Glow`, `GlowPulse`, `GlowRadius` | `-Properties`, and `-Glow` on some controls | Coloured bloom; `GlowPulse` animates it. |
 | `Spin` | `Set-UICanvasProperty <name> Spin $true` | Continuous rotation on any icon/image (busy indicator). |
 | `Set-UICanvasAnimate` | runtime, inside an `-Action` | Animates `Opacity`/`Width`/`Height`/`X`/`Y` on a named control, with `-Easing`. |
+| Carousel `-Transition` | `Add-UICanvasCarousel` | How one slide gives way to the next: `Slide` (a push), `Fade`, `Entrance` (rises in), `DrillIn` (grows in) or `None`. `-AutoAdvance <seconds>` moves on by itself. See [02](02-controls-reference.md#add-uicanvascarousel). |
 | Page transitions | automatic | `TransitionContentControl` fades + slides on every page change. |
 
 ### Where they stop

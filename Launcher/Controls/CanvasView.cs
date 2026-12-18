@@ -40,6 +40,7 @@ namespace Launcher.Controls
         {
             _scroller = new ScrollViewer
             {
+                Focusable = false,   // not a tab stop: the arrow and Page keys still scroll from any control inside
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = _surface
@@ -152,6 +153,7 @@ namespace Launcher.Controls
         {
             var sv = new ScrollViewer
             {
+                Focusable = false,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,  // keep horizontal reflow
                 Content = content

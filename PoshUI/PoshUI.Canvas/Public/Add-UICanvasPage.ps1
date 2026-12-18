@@ -10,7 +10,11 @@ function Add-UICanvasPage {
         [string]$Icon,
         # Page-layout root: omit/Canvas = absolute free-form (X/Y); Dock/Grid/VStack/HStack/Wrap = responsive reflow.
         [ValidateSet('Canvas', 'Dock', 'Grid', 'Stack', 'VStack', 'HStack', 'Wrap')][string]$Layout,
-        [int]$Columns, [string]$ColumnWidths, [double]$Spacing, [string]$Padding
+        [int]$Columns, [string]$ColumnWidths, [double]$Spacing, [string]$Padding,
+        # A detail page: kept out of the navigation and reached with Show-UICanvasPage. -Parent names the page whose
+        # navigation item stays selected while this one shows.
+        [switch]$Hidden,
+        [string]$Parent
     )
 
     if (-not $Global:_PoshUICanvas) { throw "No canvas active. Call New-PoshUICanvas first." }
@@ -23,6 +27,8 @@ function Add-UICanvasPage {
         if ($ColumnWidths) { $s.ColumnWidths = $ColumnWidths }
         if ($Spacing)      { $s.Spacing = $Spacing }
         if ($Padding)      { $s.Padding = $Padding }
+        if ($Hidden)       { $s.Hidden = $true }
+        if ($Parent)       { $s.Parent = $Parent }
     }
 
     # Reuse the auto-created first page for the author's first explicit Add-UICanvasPage.

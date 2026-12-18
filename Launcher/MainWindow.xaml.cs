@@ -73,6 +73,21 @@ namespace Launcher
             
             // Sync theme toggle button state on window load
             SyncThemeToggleState();
+
+            // -Look Fluent: the Windows 11 typeface, and Mica behind the window where Windows can draw it. Mica
+            // needs the window-colour surfaces transparent, so the palette is applied again once it is on.
+            if (Launcher.Controls.CanvasLook.Fluent)
+            {
+                ApplyFluentChrome();
+                Launcher.Controls.CanvasLook.ApplyFont(this);
+                bool dark = !Launcher.Controls.CanvasTheme.IsLight;
+                if (Launcher.Controls.CanvasLook.ApplyMica(this, dark))
+                {
+                    this.Background = System.Windows.Media.Brushes.Transparent;
+                    if (DataContext is MainWindowViewModel vmFluent) vmFluent.SetBaseTheme(dark);
+                    LoggingService.Info("Fluent: Mica on", component: "MainWindow");
+                }
+            }
         }
         
         private void ViewModel_PropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -197,6 +212,9 @@ namespace Launcher
         {
             // Switch to dark theme
             var viewModel = DataContext as MainWindowViewModel;
+            // The Fluent look keeps its own palette above the base theme: only the view model's path rebuilds it for the
+            // new mode (swapping the base dictionary alone left every Fluent colour dark).
+            if (viewModel != null && Launcher.Controls.CanvasLook.Fluent) { viewModel.SetBaseTheme(true); return; }
             if (viewModel != null && viewModel.HasCustomThemeOverrides)
             {
                 // Use ViewModel to re-apply custom overrides with the dark base theme
@@ -212,6 +230,7 @@ namespace Launcher
         {
             // Switch to light theme
             var viewModel = DataContext as MainWindowViewModel;
+            if (viewModel != null && Launcher.Controls.CanvasLook.Fluent) { viewModel.SetBaseTheme(false); return; }
             if (viewModel != null && viewModel.HasCustomThemeOverrides)
             {
                 // Use ViewModel to re-apply custom overrides with the light base theme
@@ -246,6 +265,7 @@ namespace Launcher
         {
             // Sync the theme toggle button state when theme changes from ViewModel
             SyncThemeToggleState();
+            Launcher.Controls.CanvasLook.SyncDarkMode(this, !Launcher.Controls.CanvasTheme.IsLight);
         }
 
         private void MainWindow_Closing(object sender, CancelEventArgs e)
@@ -268,17 +288,115 @@ namespace Launcher
             }
         }
 
+        /// <summary>
+        /// The Fluent look's navigation chrome, at Windows 11's NavigationView sizes: no pane header that repeats the
+        /// title bar (a custom -SidebarHeader stays, left-aligned and compact), no divider, the menu button at the top
+        /// of the pane, 4px pane padding, a 48px compact rail, and the top bar's items with a short accent pill. The
+        /// Classic look keeps its layout: everything here runs only when the look is Fluent, and the pane's row
+        /// spacing comes from theme resources the Fluent palette overrides (SidebarStep*).
+        /// </summary>
+        private void ApplyFluentChrome()
+        {
+            try
+            {
+                var vm = DataContext as MainWindowViewModel;
+                TitleBarBackButton.Visibility = Visibility.Visible;
+
+                // Pane header: the window title is already in the title bar.
+                bool hasIcon = vm != null && (!string.IsNullOrEmpty(vm.SidebarHeaderIconPath) || !string.IsNullOrEmpty(vm.SidebarHeaderIconGlyph));
+                string head = vm != null ? vm.SidebarHeaderText : null;
+                bool duplicate = string.IsNullOrWhiteSpace(head) || string.Equals(head.Trim(), (Title ?? "").Trim(), StringComparison.OrdinalIgnoreCase) || head == "PoshUI";
+                if (!hasIcon && duplicate) SidebarBrandingBorder.Visibility = Visibility.Collapsed;
+                else
+                {
+                    // A compact header row: the brand icon in the same 40px column as the page icons, then the name.
+                    // Collapsed, the name goes and the icon stays; with no icon the whole header goes.
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    if (hasIcon)
+                    {
+                        var box = new Grid { Width = 40, Height = 36 };
+                        if (!string.IsNullOrEmpty(vm.SidebarHeaderIconGlyph))
+                        {
+                            var glyph = new TextBlock
+                            {
+                                Text = vm.SidebarHeaderIconGlyph, FontSize = 18,
+                                FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                            };
+                            glyph.SetResourceReference(TextBlock.ForegroundProperty, "FluentAccentTextBrush");
+                            box.Children.Add(glyph);
+                        }
+                        else
+                        {
+                            var img = new Image { Width = 24, Height = 24, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                            img.SetBinding(Image.SourceProperty, new System.Windows.Data.Binding("SidebarHeaderIconPath") { Converter = TryFindResource("FilePathToImageSourceConverter") as System.Windows.Data.IValueConverter });
+                            box.Children.Add(img);
+                        }
+                        row.Children.Add(box);
+                    }
+                    if (!string.IsNullOrWhiteSpace(head))
+                    {
+                        var nameStyle = new Style(typeof(TextBlock));
+                        var hide = new DataTrigger { Binding = new System.Windows.Data.Binding("IsSidebarCollapsed"), Value = true };
+                        hide.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+                        nameStyle.Triggers.Add(hide);
+                        var name = new TextBlock
+                        {
+                            Text = head, FontSize = 14, FontWeight = FontWeights.SemiBold, Style = nameStyle, MaxWidth = 220,
+                            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(hasIcon ? 4 : 12, 0, 8, 0), ToolTip = head
+                        };
+                        name.SetResourceReference(TextBlock.ForegroundProperty, "SidebarTextBrush");
+                        row.Children.Add(name);
+                    }
+                    SidebarBrandingBorder.Child = row;
+                    if (hasIcon) SidebarBrandingBorder.Style = new Style(typeof(Border));   // stays when collapsed
+                    SidebarBrandingBorder.Background = System.Windows.Media.Brushes.Transparent;
+                    SidebarBrandingBorder.Padding = new Thickness(0, 0, 0, 4);
+                    SidebarBrandingBorder.Margin = new Thickness(0);
+                    SidebarBrandingBorder.MinHeight = 36;
+                }
+                SidebarDivider.Visibility = Visibility.Collapsed;
+
+                // Pane and list padding: 4px, expanded or compact (the list had 20,16 and the pane 16,20).
+                StepsSection.Style = new Style(typeof(Border)) { Setters = { new Setter(Border.PaddingProperty, new Thickness(0)) } };
+                var pane = new Style(typeof(Border), SidebarBorder.Style);
+                pane.Setters.Add(new Setter(Border.PaddingProperty, new Thickness(4, 4, 4, 4)));
+                var compact = new DataTrigger { Binding = new System.Windows.Data.Binding("IsSidebarCollapsed"), Value = true };
+                compact.Setters.Add(new Setter(Border.WidthProperty, 48.0));
+                compact.Setters.Add(new Setter(Border.PaddingProperty, new Thickness(4)));
+                pane.Triggers.Add(compact);
+                SidebarBorder.Style = pane;
+
+                // The menu button stays at the foot of the pane (the user's choice), as a 40x36 icon button lined up
+                // with the page icons.
+                ToggleSidebarButton.HorizontalAlignment = HorizontalAlignment.Left;
+                ToggleSidebarButton.Width = 40; ToggleSidebarButton.Height = 36;
+                ToggleSidebarButton.Padding = new Thickness(0);
+                ToggleSidebarButton.Margin = new Thickness(0, 4, 0, 0);   // local: the style's collapsed trigger no longer moves it
+                var burger = ToggleSidebarButton.Content as TextBlock;
+                if (burger != null) { burger.FontSize = 16; burger.FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"); }
+
+                // Top navigation: WinUI's 48px bar with pill-marked items.
+                var topItem = TryFindResource("FluentTopNavItemTemplate") as DataTemplate;
+                if (topItem != null) TopNavItems.ItemTemplate = topItem;
+                TopNavItems.Margin = new Thickness(0);
+                TopNavScroll.Padding = new Thickness(8, 0, 8, 0);
+            }
+            catch (Exception ex) { LoggingService.Warn("Fluent chrome not applied: " + ex.Message, component: "MainWindow"); }
+        }
+
         private void ToggleSidebarButton_Click(object sender, RoutedEventArgs e)
         {
             var viewModel = DataContext as MainWindowViewModel;
             if (viewModel != null)
             {
                 viewModel.IsSidebarCollapsed = !viewModel.IsSidebarCollapsed;
-                
+
                 // Animate sidebar width
                 if (viewModel.IsSidebarCollapsed)
                 {
-                    SidebarColumn.Width = new GridLength(60);
+                    SidebarColumn.Width = new GridLength(Launcher.Controls.CanvasLook.Fluent ? 48 : 60);
                 }
                 else
                 {

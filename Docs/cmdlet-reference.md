@@ -6,7 +6,7 @@ Complete reference for all PoshUI cmdlets organized by module.
 
 ## PoshUI.Canvas *(new in v1.4.0)*
 
-Canvas exports **nearly 90 cmdlets** — too many to inline here, and they follow a single consistent shape rather than
+Canvas exports **more than 90 cmdlets** — too many to inline here, and they follow a single consistent shape rather than
 needing individual write-ups:
 
 ```
@@ -35,7 +35,7 @@ Quick orientation by category:
   `-AutoSuggest`, `-FilePicker`, `-FolderPicker`
 - **Display** — `Add-UICanvasLabel`, `-Icon`, `-Badge`, `-Banner`, `-ProgressBar`, `-ProgressRing`, `-Console`,
   `-Image`, `-Hyperlink`, `-Markdown`, `-Separator`
-- **Layout & chrome** — `Add-UICanvasPanel`, `-Card`, `-Expander`, `-Tabs`/`-Tab`, `-Viewbox`, `-GridSplitter`,
+- **Layout & chrome** — `Add-UICanvasPanel`, `-Card`, `-Expander`, `-Tabs`/`-Tab`, `-Carousel`, `-Viewbox`, `-GridSplitter`,
   `-Toolbar`, `-Footer`, `-Menu`
 - **Data** — `Add-UICanvasDataGrid`, `-TreeView`, `-Repeater`, `-ChartCard`, `-MetricCard`, `-StatusCard`,
   `-TableCard`, `-ScriptCard`
@@ -43,8 +43,12 @@ Quick orientation by category:
   `Add-UICanvasWizardSteps`
 - **Runtime** (inside `-Action`/`-OnChange`/`-Refresh`) — `Get-/Set-UICanvasValue`, `Set-UICanvasProperty`,
   `New-/Watch-/Get-/Set-UICanvasState`, `Show-UICanvasPage`, `Show-UICanvasToast`/`-Dialog`/`-Flyout`,
-  `Start-UICanvasAsync`, `Set-UICanvasAnimate`, `Lock-/Unlock-UICanvasNavigation`, `Set-/Get-UICanvasTheme` *(v1.5.0)*
+  `Start-UICanvasAsync`, `Set-UICanvasAnimate`, `Lock-/Unlock-UICanvasNavigation`, `Set-/Get-UICanvasTheme` *(v1.5.0)*,
+  `Set-UICanvasPageBadge`, `Set-UICanvasStatus`
 - **Secondary windows** — `New-UICanvasWindow` (authoring time) + `Show-UICanvasWindow` / `Close-UICanvasWindow` (runtime).
   A template is rebuilt on every open, so a control reading a file re-reads it each time
+- **Projects** — `Show-PoshUIProject`, `New-PoshUIProject` (an app as a folder of XAML pages); in a page script
+  `Register-UIAction`, `Register-UIPageLoaded`, and the short names `Get-UIValue`, `Set-UIValue`, `Set-UIProperty`,
+  `Show-UIPage`, `Start-UIAsync`. See [Projects](/canvas/projects)
 - **Escape hatch** — `Add-UICanvasXaml` (splice raw WPF; `x:Name`'d elements stay drivable, and `-Actions` gives them scriptblocks)
 

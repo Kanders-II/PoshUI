@@ -401,9 +401,17 @@ function Add-UICanvasListBox {
     param([string]$Name, [string]$Bind, [object]$Choices, [object]$Value, [string[]]$ItemIcons,
         [string[]]$DependsOn, [scriptblock]$OptionsScript,
         [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
-        [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties)
+        [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [int]$Refresh, [hashtable]$Properties,
+        # Several items can be picked (a click ticks or unticks a row). Get-UICanvasValue returns the picked items in list
+        # order; -Value and Set-UICanvasValue take one item or several.
+        [switch]$Multiple)
     $props = @{}; if ($PSBoundParameters.ContainsKey('ItemIcons')) { $props.ItemIcons = $ItemIcons }
-    _AddCanvasControl -Type 'ListBox' -Bound $PSBoundParameters -Props $props
+    $bound = $PSBoundParameters
+    if ($Multiple) {
+        $props.SelectionMode = 'Multiple'
+        $bound = @{}; foreach ($k in $PSBoundParameters.Keys) { if ($k -ne 'Multiple') { $bound[$k] = $PSBoundParameters[$k] } }
+    }
+    _AddCanvasControl -Type 'ListBox' -Bound $bound -Props $props
     if ($PSBoundParameters.ContainsKey('OptionsScript')) { _WireCascade -Name $Name -DependsOn $DependsOn -OptionsScript $OptionsScript }
 }
 
@@ -745,6 +753,47 @@ function Add-UICanvasTabs {
         if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
     }
     _AddCanvasControl -Type 'Tabs' -Bound $fwd -Props $props
+}
+
+# A carousel (the WinUI FlipView with its pips pager): each direct child is a slide and one shows at a time, with
+# previous/next arrows while the pointer is over it and a row of dots underneath. Any control can be a slide - a
+# card, a panel, an image. The carousel is as tall as its tallest slide unless -Height is given.
+#   Add-UICanvasCarousel -Name tour -AutoAdvance 6 -Children {
+#       Add-UICanvasCard -Children { Add-UICanvasLabel 'One' }
+#       Add-UICanvasCard -Children { Add-UICanvasLabel 'Two' }
+#   }
+# Its value is the index of the slide on show: Get-UICanvasValue reads it, Set-UICanvasValue moves to a slide,
+# -OnChange runs when it moves. -AutoAdvance moves on every N seconds (paused while the pointer or the keyboard
+# focus is on it); -NoLoop stops at the ends instead of wrapping round. -Transition is how one slide gives way to
+# the next: Slide (the default, a push), Fade (a cross-fade), Entrance (the new slide rises in), DrillIn (it grows
+# in) or None. -Vertical moves up and down, with the dots at the side.
+function Add-UICanvasCarousel {
+    [CmdletBinding()]
+    param([string]$Name, [int]$SelectedIndex, [double]$AutoAdvance, [switch]$NoLoop, [switch]$HidePips, [switch]$HideArrows,
+        [ValidateSet('Slide', 'Fade', 'Entrance', 'DrillIn', 'None')][string]$Transition, [switch]$Vertical,
+        [double]$X, [double]$Y, [double]$Width, [double]$Height, [int]$ZIndex,
+        [scriptblock]$OnChange, [string]$Tooltip, [bool]$Visible, [bool]$Enabled, [hashtable]$Properties,
+        [Parameter(Mandatory)][scriptblock]$Children)
+
+    $childList = [System.Collections.Generic.List[hashtable]]::new()
+    $Global:_PoshUICanvas.TargetStack.Push($childList)
+    try { & $Children } finally { [void]$Global:_PoshUICanvas.TargetStack.Pop() }
+
+    $props = @{}
+    if ($PSBoundParameters.ContainsKey('SelectedIndex')) { $props.SelectedIndex = $SelectedIndex }
+    if ($PSBoundParameters.ContainsKey('AutoAdvance')) { $props.AutoAdvance = $AutoAdvance }
+    if ($NoLoop) { $props.NoLoop = $true }
+    if ($HidePips) { $props.HidePips = $true }
+    if ($HideArrows) { $props.HideArrows = $true }
+    if ($PSBoundParameters.ContainsKey('Transition')) { $props.Transition = $Transition }
+    if ($Vertical) { $props.Vertical = $true }
+    if ($PSBoundParameters.ContainsKey('Properties')) { foreach ($k in $Properties.Keys) { $props[$k] = $Properties[$k] } }
+
+    $fwd = @{ Children = $childList }
+    foreach ($p in 'Name', 'X', 'Y', 'Width', 'Height', 'ZIndex', 'OnChange', 'Tooltip', 'Visible', 'Enabled') {
+        if ($PSBoundParameters.ContainsKey($p)) { $fwd[$p] = $PSBoundParameters[$p] }
+    }
+    _AddCanvasControl -Type 'Carousel' -Bound $fwd -Props $props
 }
 
 # One tab page inside Add-UICanvasTabs. The positional label is the tab header.

@@ -57,7 +57,7 @@ namespace Launcher.Services
             {
                 WindowTitleText = S(d, "WindowTitleText"), HideTitleBar = B(d, "HideTitleBar", false), WindowTitleIcon = S(d, "WindowTitleIcon"),
                 SidebarHeaderText = S(d, "SidebarHeaderText"), SidebarHeaderIcon = S(d, "SidebarHeaderIcon"), SidebarHeaderIconPath = S(d, "SidebarHeaderIconPath"),
-                SidebarHeaderIconOrientation = S(d, "SidebarHeaderIconOrientation"), Theme = S(d, "Theme"),
+                SidebarHeaderIconOrientation = S(d, "SidebarHeaderIconOrientation"), Theme = S(d, "Theme"), Look = S(d, "Look"),
                 ThemeOverrides = StrDict(Get(d, "ThemeOverrides")), ThemeOverridesLight = StrDict(Get(d, "ThemeOverridesLight")), ThemeOverridesDark = StrDict(Get(d, "ThemeOverridesDark")),
                 ThemeColorMap = StrDict(Get(d, "ThemeColorMap")), ThemeColorMapMode = S(d, "ThemeColorMapMode"), ThemeColorMapKeepGlow = B(d, "ThemeColorMapKeepGlow", false),
                 DisableAnimations = B(d, "DisableAnimations", false), OriginalScriptName = S(d, "OriginalScriptName"), OriginalScriptPath = S(d, "OriginalScriptPath"),
@@ -72,7 +72,7 @@ namespace Launcher.Services
             if (d == null) return null;
             var st = new UIStepJson
             {
-                Name = S(d, "Name"), Title = S(d, "Title"), Description = S(d, "Description"), Order = I(d, "Order", 0), Type = S(d, "Type"), Icon = S(d, "Icon"),
+                Name = S(d, "Name"), Title = S(d, "Title"), Description = S(d, "Description"), Order = I(d, "Order", 0), Type = S(d, "Type"), Icon = S(d, "Icon"), Hidden = B(d, "Hidden", false), Parent = S(d, "Parent"),
                 Layout = S(d, "Layout"), Columns = I(d, "Columns", 0), ColumnWidths = S(d, "ColumnWidths"), Spacing = D(d, "Spacing", 0), Padding = S(d, "Padding"),
                 Controls = new List<UIControlJson>(),
             };
@@ -154,7 +154,7 @@ namespace Launcher.Services
             {
                 { "WindowTitleText", b.WindowTitleText }, { "HideTitleBar", b.HideTitleBar }, { "WindowTitleIcon", b.WindowTitleIcon },
                 { "SidebarHeaderText", b.SidebarHeaderText }, { "SidebarHeaderIcon", b.SidebarHeaderIcon }, { "SidebarHeaderIconPath", b.SidebarHeaderIconPath },
-                { "SidebarHeaderIconOrientation", b.SidebarHeaderIconOrientation }, { "Theme", b.Theme },
+                { "SidebarHeaderIconOrientation", b.SidebarHeaderIconOrientation }, { "Theme", b.Theme }, { "Look", b.Look },
                 { "ThemeOverrides", b.ThemeOverrides }, { "ThemeOverridesLight", b.ThemeOverridesLight }, { "ThemeOverridesDark", b.ThemeOverridesDark },
                 { "ThemeColorMap", b.ThemeColorMap }, { "ThemeColorMapMode", b.ThemeColorMapMode }, { "ThemeColorMapKeepGlow", b.ThemeColorMapKeepGlow },
                 { "DisableAnimations", b.DisableAnimations }, { "OriginalScriptName", b.OriginalScriptName }, { "OriginalScriptPath", b.OriginalScriptPath },
@@ -167,7 +167,7 @@ namespace Launcher.Services
         {
             var d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
             {
-                { "Name", s.Name }, { "Title", s.Title }, { "Description", s.Description }, { "Order", s.Order }, { "Type", s.Type }, { "Icon", s.Icon },
+                { "Name", s.Name }, { "Title", s.Title }, { "Description", s.Description }, { "Order", s.Order }, { "Type", s.Type }, { "Icon", s.Icon }, { "Hidden", s.Hidden }, { "Parent", s.Parent },
                 { "Layout", s.Layout }, { "Columns", s.Columns }, { "ColumnWidths", s.ColumnWidths }, { "Spacing", s.Spacing }, { "Padding", s.Padding },
             };
             var controls = new List<object>();

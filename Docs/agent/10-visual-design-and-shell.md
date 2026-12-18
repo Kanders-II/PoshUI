@@ -12,6 +12,38 @@ top to bottom as a starting point, then change the tokens, sections and page bod
 Use the full shell for an app people live in (a console, a toolbox, a monitor). For a single form, a
 themed standard window (§2 alone) is enough — a chromeless shell on a three-field dialog is overdesign.
 
+### The built-in shell: the Fluent look
+Before building a shell by hand, check whether the built-in one is enough. `New-PoshUICanvas -Look Fluent`
+with `-Navigation Sidebar`, `Compact` or `Top` gives a Windows 11 window with no islands and no colours of
+your own. (The sample below stands alone; it is not one of the blocks that build this file's app.)
+
+- a navigation pane (or top bar) with an icon per page, from `Add-UICanvasPage -Icon`;
+- a Back button in the title bar, and the light/dark toggle;
+- a count or a word on a page's navigation item with `Set-UICanvasPageBadge`;
+- a status line under the page with `Set-UICanvasStatus`;
+- detail pages that stay out of the navigation with `Add-UICanvasPage -Hidden -Parent`.
+
+```powershell
+New-PoshUICanvas -Title 'Contoso Ops' -Look Fluent -Navigation Sidebar -Width 1180 -Height 820 | Out-Null
+Add-UICanvasPage -Title 'Overview' -Icon 'E80F' -Layout VStack | Out-Null
+Add-UICanvasLabel 'Overview' -FontSize 28 -FontWeight SemiBold
+Add-UICanvasButton 'Start nightly backup' -Style Accent -Action {
+    Set-UICanvasStatus 'Running: nightly backup'
+    Set-UICanvasPageBadge -Page 'Jobs' -Value 1
+}
+Add-UICanvasPage -Title 'Jobs' -Icon 'E9D2' -Layout VStack | Out-Null
+Add-UICanvasLabel 'Jobs' -FontSize 28 -FontWeight SemiBold
+Show-PoshUICanvas | Out-Null
+```
+
+![The Fluent shell: a badge on a navigation item, the status line under the page, and the Back button in the title bar](/images/fluent/shell-badge-status-back.png)
+
+In the pane, a header that only repeats the window title is left out; set `-SidebarHeaderText` or
+`-SidebarHeaderIcon` to show a brand name or icon above the page list. The look and how to set your own colours
+are in [05](05-theming.md#the-fluent-look); the badge, status line and Back are in
+[03](03-runtime-and-interactivity.md#navigation-multi-page). The rest of this file is for the app that needs
+a look of its own.
+
 ---
 
 ## 1. Principles

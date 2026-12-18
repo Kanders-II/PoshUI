@@ -26,6 +26,15 @@ Add-UICanvasLabel 'Status: ready' -FontSize 14 -Foreground '#94A3B8'
 Add-UICanvasLabel -Name clock -Refresh 1 -Label { Get-Date -Format 'HH:mm:ss' }
 ```
 
+**Text that does not fit.** A label wraps onto more lines by default. To keep it on one line and end it with
+an ellipsis instead, set both keys below. `WordEllipsis` cuts at a word instead of a letter. The label needs
+a width to run out of: a grid column, a `-Width`, or a stretched slot.
+```powershell
+Add-UICanvasLabel $longPath -Width 320 -Properties @{ TextWrapping = 'NoWrap'; TextTrimming = 'CharacterEllipsis' }
+```
+`TextTrimming` on its own trims the last line of a wrapped label whose `-Height` is too small. It has no effect
+on a label made selectable with `Selectable = $true`.
+
 **Elapsed clock (`-Clock` / `-ClockStop`).** `-Clock <controlName>` names a control that holds a start time as
 **UTC ticks**; the label then shows elapsed `mm:ss`, updated twice a second by the engine itself — no runspace
 call, so it keeps ticking while a long action or step holds the gate (a `-Refresh` label would freeze).
@@ -124,8 +133,8 @@ menu driven by an action, see `Show-UICanvasFlyout` in [03](03-runtime-and-inter
 
 ## App chrome & structure
 
-The pieces that turn a page into an application: a header, a footer, a menu bar, tabs, resizable panes and
-content that scales to fit. For a fully custom look (slim top bar, animated icon rail) see
+The pieces that turn a page into an application: a header, a footer, a menu bar, tabs, a carousel, resizable
+panes and content that scales to fit. For a fully custom look (slim top bar, animated icon rail) see
 [10](10-visual-design-and-shell.md); these are the built-in versions.
 
 ### Add-UICanvasToolbar
@@ -211,6 +220,70 @@ take the card's background).
 > **Engine 1.4.1 and earlier** drew tabs in the stock light Windows style, unreadable in a dark app. If you must
 > support that engine, use a row of buttons that show one panel and hide the others with
 > `Set-UICanvasProperty <panel> Visible $true|$false` instead.
+
+### Add-UICanvasCarousel
+```
+Add-UICanvasCarousel [-Name <s>] [-SelectedIndex <int>] [-AutoAdvance <seconds>] [-NoLoop]
+  [-Transition Slide|Fade|Entrance|DrillIn|None] [-Vertical] [-HidePips] [-HideArrows]
+  [-OnChange { }] -Children { ... }
+```
+Shows one slide at a time, with previous/next arrows and a row of dots. Each **direct child** of `-Children`
+is one slide, and any control can be a slide: a card, a panel, an image.
+```powershell
+Add-UICanvasCarousel -Name tour -AutoAdvance 6 -Transition Fade -OnChange {
+    Set-UICanvasProperty lblSlide Text ("Slide {0} of 3" -f ((Get-UICanvasValue tour) + 1))
+} -Children {
+    Add-UICanvasCard -Layout VStack -Padding 24 -Children { Add-UICanvasLabel 'Welcome' -FontSize 20 }
+    Add-UICanvasCard -Layout VStack -Padding 24 -Children { Add-UICanvasLabel 'What is new' -FontSize 20 }
+    Add-UICanvasCard -Layout VStack -Padding 24 -Children { Add-UICanvasLabel 'Get started' -FontSize 20 }
+}
+Add-UICanvasLabel -Name lblSlide 'Slide 1 of 3'
+Add-UICanvasButton 'Last slide' -Action { Set-UICanvasValue tour 2 }
+```
+
+![Carousels using each transition, light theme](/images/fluent/carousel-transitions-light.png)
+
+![The same carousels in the dark theme](/images/fluent/carousel-transitions-dark.png)
+
+**Value.** The value is the index of the slide on show, starting at 0. `Get-UICanvasValue` reads it,
+`Set-UICanvasValue` moves to a slide (an index that does not exist is ignored), and `-OnChange` runs when the
+slide changes, including a timed move. `-SelectedIndex` picks the slide it opens on.
+
+**Moving.**
+- **Arrows** appear while the pointer is over the carousel. **Dots** underneath show the position; click one
+  to jump to that slide. `-HideArrows` and `-HidePips` remove them. A carousel with one slide shows neither.
+- **Keyboard:** when the carousel itself has the focus, Left and Right move it (Up and Down with `-Vertical`).
+  The keys are left alone while the focus is in a control inside a slide.
+- **`-AutoAdvance <seconds>`** moves on by itself (1 second at the least). It waits while the pointer or the
+  keyboard focus is on the carousel, starts a full interval again after someone moves it by hand, and stops
+  while the carousel is off screen.
+- **`-NoLoop`** stops at the first and last slide; without it the carousel wraps round.
+
+**Transitions.** `-Transition` sets how one slide gives way to the next:
+
+| Value | What happens |
+|-------|--------------|
+| `Slide` (default) | The old slide is pushed out as the new one comes in. |
+| `Fade` | A cross-fade with no movement. Suits pictures and banners. |
+| `Entrance` | The new slide rises into place as it fades in. |
+| `DrillIn` | The new slide grows to full size as it fades in. |
+| `None` | An instant switch. |
+
+`-Vertical` moves the slides up and down, with the arrows at the top and bottom and the dots at the side.
+
+**Size.** The carousel is as tall as its tallest slide (or `-Height`), so the page does not jump as it moves.
+A shorter slide is stretched to that height; give the slide `-Properties @{ VAlign = 'Center' }` to keep its
+own height and sit in the middle. `HAlign = 'Center'` with a `-Width` does the same sideways.
+
+Slides are ordinary cards and panels, so the [card background options](01-architecture-and-authoring.md#card-and-panel-backgrounds)
+apply: a picture behind the text, a gradient, a picture cut to rounded corners.
+
+![A slide with a picture behind its text](/images/fluent/carousel-slide-picture.png)
+
+**Not supported:** paging with the mouse wheel, a layout that shows part of the next slide, adding or
+removing slides while the app runs, and a pause/play control.
+
+`PoshUI\Examples\Canvas-Carousel-Demo.ps1` shows every transition side by side.
 
 ### Add-UICanvasGridSplitter
 ```
@@ -308,10 +381,14 @@ Add-UICanvasDropdown -Name dc -DependsOn region -OptionsScript {
 ### Add-UICanvasListBox
 ```
 Add-UICanvasListBox [-Name <s>] [-Bind <s>] [-Choices <array>] [-Value <o>] [-ItemIcons <string[]>] [-OnChange { }]
-  [-DependsOn <string[]>] [-OptionsScript { ... }]
+  [-DependsOn <string[]>] [-OptionsScript { ... }] [-Multiple]
 ```
 Single-select list. Supports `-ItemIcons` and `-Height`. `-DependsOn`/`-OptionsScript` cascade exactly as on
 `Add-UICanvasDropdown` above.
+
+`-Multiple` lets the user pick several items: a click ticks or unticks a row (the Fluent look draws a check box
+on each). `Get-UICanvasValue` then returns the picked items in list order, and `-Value` / `Set-UICanvasValue`
+take one item or several.
 
 ### Add-UICanvasRadioGroup
 ```
@@ -397,9 +474,18 @@ mark levels in the text (`[ERROR] …`).
 
 ### Add-UICanvasImage
 ```
-Add-UICanvasImage [-Name <s>] -Source|-Value <path> [-Properties @{ Stretch = 'Uniform' }]
+Add-UICanvasImage [-Name <s>] -Source|-Value <path> [-Properties @{ Stretch = 'Uniform'; CornerRadius = <d> }]
 ```
 Renders a PNG/JPG/etc. `-Source` is an alias of `-Value`.
+
+`CornerRadius` rounds the picture's corners. A radius of half the picture's size or more gives a circle, which
+suits an avatar:
+```powershell
+Add-UICanvasImage -Source .\team.png -Width 200 -Height 130 -Properties @{ Stretch = 'UniformToFill'; CornerRadius = 16 }
+Add-UICanvasImage -Source .\me.png   -Width 96  -Height 96  -Properties @{ Stretch = 'UniformToFill'; CornerRadius = 48 }
+```
+
+![Pictures with rounded corners and a round picture](/images/fluent/carousel-slide-round-pictures.png)
 
 ### Add-UICanvasXaml  (escape hatch)
 ```
@@ -428,7 +514,7 @@ Add-UICanvasDataGrid [-Name <s>] [-Columns <string[]>] [-Items <object[]>] [-Bin
 A modern data grid. Pass rows as **`-Items`** (array of `[pscustomobject]`/hashtables) — they serialize
 correctly. Columns auto-generate, or pass `-Columns` for explicit ones. **`-BindItems 'key'`** makes the rows
 follow a state list reactively (see [03](03-runtime-and-interactivity.md)). Shows a centered **"No data"**
-placeholder when empty.
+placeholder when empty. With `-Columns`, a cell too narrow for its text ends in an ellipsis.
 ```powershell
 Add-UICanvasDataGrid -Name grid -Items @(
     [pscustomobject]@{ Host='web-01'; Role='Web';      Status='Online' }

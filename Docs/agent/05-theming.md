@@ -98,6 +98,111 @@ Set-UITheme -Dark  @{ Background = '#0A0E14'; CardBackground = '#0D1420'; TextPr
 - Pick light-mode text colours for at least 4.5:1 contrast against the light page *and* cards - easy to miss
   when a dark design's pale text is mapped one-for-one.
 
+## The Fluent look
+`New-PoshUICanvas -Look Fluent` draws the whole window the way a Windows 11 app is drawn. It is a switch on the
+canvas, not a theme: the same script runs in either look, and `-Look Classic` (the default) is unchanged.
+
+```powershell
+New-PoshUICanvas -Title 'Service desk' -Look Fluent -Theme Auto -Navigation Sidebar | Out-Null
+Add-UICanvasPage -Title 'Home' -Icon 'E80F' -Layout VStack | Out-Null
+Add-UICanvasLabel 'Home' -FontSize 28 -FontWeight SemiBold
+Add-UICanvasButton 'Run check' -Style Accent -Action { Show-UICanvasToast -Message 'Started' }
+Show-PoshUICanvas | Out-Null
+```
+
+![The same page of cards, banners and badges in the Fluent look, light theme](/images/fluent/gallery-surfaces-light.png)
+
+![The same page in the dark theme](/images/fluent/gallery-surfaces-dark.png)
+
+What the look supplies, with no colours or XAML of your own:
+
+| Part | What you get |
+|------|--------------|
+| Colours | The Windows 11 light and dark palettes: surfaces, borders, text, and the success / warning / error colours. |
+| Accent | The accent colour the user picked in Windows Settings, on accent buttons, toggles, check boxes, links and the current page marker. |
+| Typeface | Segoe UI Variable (Segoe UI where it is not installed). |
+| Window | Mica behind the window frame, title bar and navigation pane on Windows 11 22H2 or later. The layer the pages sit on stays solid. Elsewhere the same surfaces are plain colours. |
+| Controls | Windows 11 styling for buttons, text and password fields, combo boxes, check boxes, radio buttons, toggle switches, sliders, list boxes, tree views, expanders, tabs, progress bars, menus, separators and tooltips. |
+| Navigation | `-Navigation Sidebar`, `Compact` and `Top` are drawn as a Windows 11 navigation pane or top bar, and the title bar gains a Back button (see [03](03-runtime-and-interactivity.md#navigation-multi-page)). |
+
+- **Light and dark work as before.** `-Theme Light|Dark|Auto`, the title-bar toggle and `Set-UICanvasTheme`
+  switch the open window in place.
+- **`Set-UITheme` is optional here.** The look brings a complete palette, so `-Style Accent` buttons read
+  correctly without it. Call it only to change something.
+- **Stock colours follow the look.** The muted greys and the status green, amber and red that Classic pages
+  pass as plain hex (`#94A3B8`, `#34D399`, `#FBBF24`, `#F87171`) and the indigo accent `#6366F1` are drawn in
+  the matching Fluent colour, so they follow light and dark. A colour named in your `-ColorMap` is left to the map.
+- **Two environment variables** help when testing: `POSHUI_FLUENT_MICA=0` turns Mica off, and
+  `POSHUI_FLUENT_ACCENT=default` uses Windows' default blue instead of the user's accent.
+
+`PoshUI\Examples\Canvas-Fluent-Gallery.ps1` shows every control in the look, one group per page;
+`Canvas-Fluent-Demo.ps1` is a shorter tour.
+
+### Your own accent
+`AccentColor` recolours everything the look draws in the accent. The hover and pressed shades, and the text
+colour on top of it, are worked out from the colour you give:
+
+```powershell
+New-PoshUICanvas -Title 'App' -Look Fluent | Out-Null
+Set-UITheme @{ AccentColor = '#C239B3' } | Out-Null
+```
+
+### Your own colours, light and dark
+Give `Set-UITheme` a `-Light` and a `-Dark` set and the theme toggle switches between them. The usual slots
+work (`Background`, `CardBackground`, `TextPrimary`, ...). For anything a slot does not cover, name the
+resource key itself: in either look, a key that ends in `Brush` is applied as it is, and a key named outright
+wins over a colour derived from `AccentColor`.
+
+```powershell
+New-PoshUICanvas -Title 'Contoso desk' -Look Fluent -Navigation Sidebar | Out-Null
+Set-UITheme -Light @{
+    AccentColor = '#0F6CBD'; Background = '#EEF2F7'; ContentBackground = '#F7F9FC'; CardBackground = '#FFFFFF'
+    SidebarBackground = '#EEF2F7'; TitleBarBackground = '#EEF2F7'; TextPrimary = '#1B1F27'
+    SidebarCurrentPillBrush = '#E8912D'          # the marker beside the current page
+} -Dark @{
+    AccentColor = '#5AA9E6'; Background = '#161B26'; ContentBackground = '#1B2130'; CardBackground = '#222A3A'
+    SidebarBackground = '#161B26'; TitleBarBackground = '#161B26'; TextPrimary = '#FFFFFF'
+    FluentControlFillBrush = '#2A3346'           # the fill of buttons and fields
+} | Out-Null
+```
+Setting `Background`, `SidebarBackground` or `TitleBarBackground` replaces Mica with your own surface there.
+
+Fluent keys worth knowing:
+
+| Key | Colours |
+|-----|---------|
+| `FluentControlFillBrush`, `FluentControlHoverBrush`, `FluentControlPressedBrush` | buttons and fields: at rest, under the pointer, pressed |
+| `FluentControlStrokeBrush`, `FluentCardStrokeBrush`, `FluentDividerBrush` | control outlines, card outlines, dividers |
+| `FluentLayerBrush` | the layer the pages sit on |
+| `FluentFlyoutBrush`, `FluentFlyoutStrokeBrush` | flyouts and menus |
+| `FluentTertiaryTextBrush` | the faintest text |
+| `SidebarCurrentBackgroundBrush`, `SidebarRowHoverBrush`, `SidebarCurrentPillBrush` | the navigation pane: current row, hovered row, the marker |
+| `NavBadgeForegroundBrush` | text on a page badge (both looks) |
+
+## Theme keys as colours
+Anywhere a control takes a colour, a theme key in braces works in place of a hex value. The control then uses
+that key's colour and follows light and dark, the look and `Set-UITheme` with no colour of your own - and no
+colour map to maintain.
+
+```powershell
+Add-UICanvasLabel 'Healthy' -Foreground '{SuccessBrush}'
+Add-UICanvasCard -Background '{CardBackgroundBrush}' -Children { Add-UICanvasLabel 'Follows the theme' }
+Set-UICanvasProperty lblState Foreground '{ErrorBrush}'                 # from an action
+
+# a chart series, and both ends of a gradient
+Add-UICanvasChartCard 'Errors' -Labels 'Mon', 'Tue', 'Wed' -Values 3, 1, 4 -Foreground '{ErrorBrush}'
+Add-UICanvasCard -Properties @{ GradientFrom = '{PrimaryBrush}'; GradientTo = '{CardBackgroundBrush}' } -Children {
+    Add-UICanvasLabel 'Brand banner' -FontSize 20
+}
+```
+- Keys both looks define: `SuccessBrush`, `WarningBrush`, `ErrorBrush`, `InfoBrush`, `PrimaryBrush` (the
+  accent), `CardBackgroundBrush`, `ContentBackgroundBrush`, `BodyForegroundBrush`,
+  `SecondaryForegroundBrush`, `BorderBrush`. The `Fluent...` keys above exist only in the Fluent look.
+- Text, backgrounds and gradient ends recolour at once when the theme switches. A chart reads the colour when
+  it is built and each time its data is set, so after a switch it catches up on its next data update.
+- A key that does not exist gives a mid grey rather than an error, so check the spelling.
+- Braces are for colours on controls. `Set-UITheme` slots still take hex values.
+
 ## Notes
 - **Tooltips** are themed app-wide automatically (dark card, not the white OS popup).
 - All colors are hex (`#RGB`, `#RRGGBB`, or `#AARRGGBB`). Non-hex values for color slots are rejected with a warning.

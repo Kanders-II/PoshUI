@@ -710,7 +710,8 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Underline" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource BodyForegroundBrush}"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <!-- on the header only: set on the TabItem it carried into the page's own text -->
+                            <Setter TargetName="Header" Property="TextElement.FontWeight" Value="SemiBold"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Root" Property="Opacity" Value="0.4"/>
