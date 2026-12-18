@@ -65,9 +65,15 @@ IT professionals, system administrators, and DevOps engineers who want to make t
 
 *The first three are `Examples\Canvas-Fluent-Gallery.ps1`, one PowerShell script; the last is the `Examples\Project-Hello` sample.*
 
-### A whole app from plain scripts
+### A whole app in half a minute
 
-Launchpad, the learning example in the release package, is a complete PoshUI app, and everything in it is PowerShell. You don't build a page for each script: Launchpad reads the script's
+<p align="center">
+  <img src="Images/launchpad.gif" alt="Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live theme switch" width="900">
+</p>
+
+*Launchpad, the learning example, new in 1.5.1: a complete PoshUI app in half a minute.*
+
+Everything in that clip is PowerShell. You don't build a page for each script: Launchpad reads the script's
 comment help and `param()` block and builds its page and form for you, and the output streams in as it runs. The workflow stops at an
 approval, waits (it would survive closing the app), and picks up again from the history page. The theme switches
 live. The scripts inside are stand-ins; the structure is what you take away.
@@ -120,6 +126,24 @@ live. The scripts inside are stand-ins; the structure is what you take away.
   second control really differs.
 - Full notes: [CHANGELOG](CHANGELOG.md) · [download](https://github.com/Kanders-II/PoshUI/releases)
 
+## Earlier: what was new in 1.5
+
+- **Learn how a whole app is built.** *(1.5.1)* Launchpad is laid out as a real project, to study and copy: a
+  front end that only draws, a back end with no UI in it, pages built from ordinary scripts, workflows that can
+  wait for an approval, run history, a check script and tests. → [Guide](Docs/agent/17-structuring-an-app.md)
+- **Ship your script as an app.** *(1.5.0)* `New-PoshUIApp` makes `MyApp.exe` with your icon, an admin prompt if
+  it needs one, and Desktop/Start-menu shortcuts. Users double-click it: no `.ps1`, no console window, no
+  re-signing. → [How to](Docs/agent/11-staging-and-delivery.md#launching)
+- **Live light and dark.** *(1.5.0)* The title-bar toggle and `Set-UICanvasTheme Toggle` switch the whole app in
+  place, and since 1.5.1 every window's title bar follows the theme too.
+- **Pictures in your how-tos.** *(1.5.1)* `Add-UICanvasMarkdown` shows the PNGs a markdown file points to, full
+  width with a caption, so a how-to can carry the diagram that explains it.
+- **Pick several rows.** *(1.5.1)* `Add-UICanvasDataGrid -Properties @{ SelectionMode = 'Multiple' }`, and
+  `Get-UICanvasValue` returns every row picked.
+- **Fixes** for data grids, light/dark switching, launchers started from PowerShell 7, the folder dialog and the
+  number field. Release notes: [1.5.1](RELEASE_NOTES_v1.5.1.md) · [1.5.0](RELEASE_NOTES_v1.5.0.md) ·
+  [download](https://github.com/Kanders-II/PoshUI/releases)
+
 ---
 
 ## PoshUI.Canvas
@@ -134,7 +158,11 @@ live. The scripts inside are stand-ins; the structure is what you take away.
   </picture>
 </p>
 
-*For motion, charts and custom themes, run the release showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`. From the extracted folder:*
+<p align="center">
+  <img src="Images/canvas-showcase.gif" alt="PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar" width="900">
+</p>
+
+*The release showcase, first shown in 1.5.0: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`. From the extracted folder:*
 
 ```powershell
 powershell -NoProfile -STA -File .\Examples\Showcase-Release.ps1
@@ -276,10 +304,6 @@ PoshUI is my contribution to the PowerShell community. Contributions, feedback, 
 ---
 
 ## Icon Attributions
-
-### Icons8
-
-The documentation screenshots use icons provided by [Icons8](https://icons8.com). Icons8 icons are used under their [licensing terms](https://icons8.com/license). If you use these icons in your own projects, please provide appropriate attribution to Icons8.
 
 ### Microsoft Fluent Emoji
 

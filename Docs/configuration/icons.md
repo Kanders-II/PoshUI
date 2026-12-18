@@ -50,7 +50,6 @@ Add-UICanvasImage -Source (Join-Path $PSScriptRoot 'Icons\rocket_3d.png') -Width
 - **Size**: 32x32 to 128x128 pixels; images are scaled to the size you give.
 - **Transparency**: use PNG with alpha so an icon reads on both light and dark themes.
 - **3D emoji**: Microsoft Fluent 3D emoji PNGs work well as colourful page and card icons.
-- **Icons8**: [Icons8](https://icons8.com) has a large library of high-quality PNG icons for dashboards and tools.
 
 ## Common glyphs
 
