@@ -2,9 +2,21 @@
 
 Build real Windows apps from plain PowerShell, the PowerShell way.
 
-![Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live switch to the light theme](/launchpad/launchpad.gif)
+![The Fluent look in dark mode: metric cards, a carousel, expanders, tabs, a chart and a status list](/images/fluent/gallery-surfaces-dark.png)
 
-*Launchpad, the learning example: a complete PoshUI app in half a minute. Every page is built from plain
+*The Fluent look, new in 2.0: `New-PoshUICanvas -Look Fluent` draws the window, the navigation and every control
+the Windows 11 way, in light and dark, with your accent colour. [Theming](./agent/05-theming.md#the-fluent-look)*
+
+| | |
+|---|---|
+| ![Fluent inputs in light mode](/images/fluent/gallery-inputs-light.png) | ![Fluent lists and data in dark mode](/images/fluent/gallery-lists-dark.png) |
+| *Inputs, light* | *Lists and data, dark* |
+| ![Fluent feedback controls in dark mode](/images/fluent/gallery-feedback-dark.png) | ![A project page with a searchable list](/images/project/people-dark.png) |
+| *Feedback, dark* | *[A project page](./canvas/projects.md): XAML with a script beside it* |
+
+## A whole app from plain scripts
+
+*Launchpad, the learning example, is a complete PoshUI app. Every page is built from plain
 PowerShell scripts; the scripts inside are stand-ins, and the structure is what you take away.
 [See how it's built](./agent/17-structuring-an-app.md).*
 
@@ -33,9 +45,9 @@ See the [changelog](./changelogs/changelog.md) for everything else.
 **Free-form apps.** Canvas gives you a blank page and 90 cmdlets. A single `.ps1` **is** the application: no
 XAML, no MVVM, no project scaffolding, no build step.
 
-![PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar](/canvas-showcase.gif)
+![Fluent pickers in light mode](/images/fluent/gallery-pickers-light.png)
 
-*The Canvas showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`.*
+*For motion, charts and custom themes, run the Canvas showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`.*
 
 ```powershell
 Import-Module PoshUI.Canvas

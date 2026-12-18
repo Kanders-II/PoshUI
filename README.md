@@ -35,12 +35,39 @@ IT professionals, system administrators, and DevOps engineers who want to make t
 ## See what you can build
 
 <p align="center">
-  <img src="Images/launchpad.gif" alt="Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live theme switch" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/public/images/fluent/gallery-surfaces-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="Docs/public/images/fluent/gallery-surfaces-light.png">
+    <img src="Docs/public/images/fluent/gallery-surfaces-dark.png" alt="The Fluent look: metric cards, a carousel, expanders, tabs, a chart and a status list on Windows 11 surfaces" width="900">
+  </picture>
 </p>
 
-*Launchpad, the learning example: a complete PoshUI app in half a minute.*
+*The Fluent look, new in 2.0: `New-PoshUICanvas -Look Fluent`. It follows light and dark, and your accent colour.*
 
-Everything in that clip is PowerShell. You don't build a page for each script: Launchpad reads the script's
+<table>
+  <tr>
+    <td width="50%"><img src="Docs/public/images/fluent/gallery-inputs-light.png" alt="Fluent inputs in light mode: text boxes, a password box, number boxes, a slider, dropdowns, check boxes, radio buttons, a toggle and a rating"></td>
+    <td width="50%"><img src="Docs/public/images/fluent/gallery-lists-dark.png" alt="Fluent lists in dark mode: a data grid, a tree, a list, a multi-select list and a table card"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Inputs, light</em></td>
+    <td align="center"><em>Lists and data, dark</em></td>
+  </tr>
+  <tr>
+    <td><img src="Docs/public/images/fluent/gallery-feedback-dark.png" alt="Fluent feedback controls in dark mode: progress, banners, badges and toasts"></td>
+    <td><img src="Docs/public/images/project/people-dark.png" alt="A project page: a searchable list of people drawn from a XAML template, with a detail card"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Feedback, dark</em></td>
+    <td align="center"><em>A project page: XAML with a script beside it</em></td>
+  </tr>
+</table>
+
+*The first three are `Examples\Canvas-Fluent-Gallery.ps1`, one PowerShell script; the last is the `Examples\Project-Hello` sample.*
+
+### A whole app from plain scripts
+
+Launchpad, the learning example in the release package, is a complete PoshUI app, and everything in it is PowerShell. You don't build a page for each script: Launchpad reads the script's
 comment help and `param()` block and builds its page and form for you, and the output streams in as it runs. The workflow stops at an
 approval, waits (it would survive closing the app), and picks up again from the history page. The theme switches
 live. The scripts inside are stand-ins; the structure is what you take away.
@@ -52,10 +79,6 @@ live. The scripts inside are stand-ins; the structure is what you take away.
   Windows 11 way: your accent colour, light and dark, Mica, page badges, a status line and Back. It adds a
   carousel with slide transitions. Scripts need no other change.
   → [Theming: the Fluent look](Docs/agent/05-theming.md#the-fluent-look)
-
-  <p align="center">
-    <img src="Docs/public/images/fluent/gallery-surfaces-dark.png" alt="The Fluent look in dark mode: cards, buttons and inputs on Windows 11 surfaces" width="760">
-  </p>
 
 - **Projects: XAML pages with a script beside each.** For those who do want to design in XAML:
   `Show-PoshUIProject` runs a folder of `.xaml` pages, and the `.ps1` beside a page says what its named
@@ -104,10 +127,14 @@ live. The scripts inside are stand-ins; the structure is what you take away.
 **Free-form apps** — lay out anything, anywhere, with no fixed shell: a blank page and nearly 90 cmdlets.
 
 <p align="center">
-  <img src="Images/canvas-showcase.gif" alt="PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/public/images/fluent/gallery-pickers-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="Docs/public/images/fluent/gallery-pickers-light.png">
+    <img src="Docs/public/images/fluent/gallery-pickers-dark.png" alt="Fluent pickers: date, time, folder and file boxes, colour swatches, a drop-down button and a link" width="900">
+  </picture>
 </p>
 
-*The release showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`. From the extracted folder:*
+*For motion, charts and custom themes, run the release showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`. From the extracted folder:*
 
 ```powershell
 powershell -NoProfile -STA -File .\Examples\Showcase-Release.ps1
