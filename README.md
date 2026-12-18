@@ -48,6 +48,30 @@ live. The scripts inside are stand-ins; the structure is what you take away.
 
 ## 🆕 What's new in 2.0
 
+- **The Fluent look.** `New-PoshUICanvas -Look Fluent` draws the window, the navigation and every control the
+  Windows 11 way: your accent colour, light and dark, Mica, page badges, a status line and Back. It adds a
+  carousel with slide transitions. Scripts need no other change.
+  → [Theming: the Fluent look](Docs/agent/05-theming.md#the-fluent-look)
+
+  <p align="center">
+    <img src="Docs/public/images/fluent/gallery-surfaces-dark.png" alt="The Fluent look in dark mode: cards, buttons and inputs on Windows 11 surfaces" width="760">
+  </p>
+
+- **Projects: XAML pages with a script beside each.** For those who do want to design in XAML:
+  `Show-PoshUIProject` runs a folder of `.xaml` pages, and the `.ps1` beside a page says what its named
+  elements do. `New-PoshUIProject` writes a starter.
+  → [Projects](Docs/canvas/projects.md)
+
+  ```powershell
+  # Pages\Home.ps1 - the script beside Pages\Home.xaml
+  Register-UIAction Greet {
+      Set-UIProperty Greeting Text "Hello, $(Get-UIValue NameBox)."
+  }
+  ```
+
+- **Keyboard and screen readers.** Tab reaches every control and nothing else, a focus ring shows where you are,
+  the arrow keys move through the navigation, Alt+Left goes back, and a screen reader is given names for the
+  navigation and title-bar buttons and hears toasts and the status line.
 - **One module, one engine.** PoshUI.Canvas is PoshUI. The three modules that rendered through compiled views
   (Wizard, Dashboard, Workflow) left with 2.0, and the engine that carried both worlds is half the size it was.
   Canvas scripts written for 1.5 run unchanged; 1.5.3 stays available for the old modules.
@@ -179,6 +203,9 @@ $result.ServerName
 - **The Async Lane** - `-Async` runs an action as a named background job; list and stop jobs; every error is logged and toasted *(v2.0)*
 - **Data as Objects** - Nested `-Properties`, projected grid rows, an in-process hand-off in app mode *(v2.0)*
 - **Ship as an App** - `New-PoshUIApp` makes `MyApp.exe` with your icon, an admin prompt if it needs one, and shortcuts
+- **The Fluent Look** - `-Look Fluent`: Windows 11 surfaces, your accent colour, Mica, a carousel, page badges, a status line and Back *(v2.0)*
+- **Projects** - `Show-PoshUIProject` runs a folder of XAML pages, each with a PowerShell script beside it *(v2.0)*
+- **Keyboard and Screen Readers** - A clean Tab order, focus rings, Alt+Left for Back, spoken names and announcements *(v2.0)*
 - **Light/Dark Themes, Live** - Presets, custom palettes for both modes, a title-bar toggle that switches the whole app in place
 - **Declarative Cascading Fields** - Dropdown/ListBox options recompute from other fields with no event wiring
 - **Reactive State** - `New-UICanvasState`, `-Bind`, `Watch-UICanvasState`
@@ -204,7 +231,7 @@ The complete documentation includes:
 - **Cmdlet Reference** - Every cmdlet with examples
 - **Platform** - Architecture, security, logging, theming
 
-**Canvas:** [About Canvas](Docs/canvas/about.md) · [Capability Reference](Docs/Canvas-Reference.md) ·
+**Canvas:** [About Canvas](Docs/canvas/about.md) · [Projects](Docs/canvas/projects.md) · [Capability Reference](Docs/Canvas-Reference.md) ·
 [Agent Authoring Guide](Docs/agent/README.md) (context pack for building Canvas apps with an AI assistant)
 
 ---
