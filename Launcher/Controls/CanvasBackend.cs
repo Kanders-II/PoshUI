@@ -91,6 +91,11 @@ namespace Launcher.Controls
                 var load = ext == ".psm1" || ext == ".psd1"
                     ? "Import-Module -Name " + q + " -Force -DisableNameChecking -ErrorAction Stop"
                     : ". " + q;
+                // A sealed project: the file is opened so nothing can write to it, held to its hash, and loaded
+                // while it is still held. A file the seal does not name is not loaded at all.
+                string hash, why;
+                if (!TrustPolicy.TryGetExpectedHash(f, out hash, out why)) load = "throw '" + (why ?? "").Replace("'", "''") + "'";
+                else if (hash != null) load = "$__held = __PoshUIOpenVerified " + q + " '" + hash + "'; try { " + load + " } finally { $__held.Dispose() }";
                 sb.Append("try { ").Append(load).Append(" } catch { ").Append(report ? "Write-Error" : "Write-Warning")
                   .Append(" -Message (\"Backend '{0}' did not load: {1}\" -f ").Append(name).Append(", $_.Exception.Message) }\n");
             }

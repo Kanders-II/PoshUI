@@ -167,6 +167,18 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   as a single string constant; a composite cmdlet's `-Name` may not contain a quote or a line break.
 - Password values keep travelling DPAPI-protected (current user) and arrive as `SecureString`; a corrupt token
   yields an empty `SecureString`, never the token text.
+- **A project can be sealed.** `Protect-PoshUIProject` writes `App.cat`, a catalog of every file in the project
+  folder, for you to sign. `Show-PoshUIProject -RequireSigned` (also `POSHUI_REQUIRE_SIGNED=1`, or
+  `RequireSigned = $true` in `App.psd1`) starts the project only when that catalog carries a trusted signature and
+  the folder matches it exactly, and only on the signed engine. The engine then holds every page, page script and
+  library file to the hash that was checked, and refuses one that changes while the app runs.
+- **The signed release starts only the signed engine.** The module files in the release package are signed, so the
+  module can load under an AllSigned execution policy once you trust the publisher (PowerShell asks the first
+  time). When the module is the signed one it refuses to start an
+  engine whose signature is not valid (`POSHUI_SIGNATURE_MODE=Warn` allows it). A source checkout keeps the
+  warning.
+- A project's `App.psd1` is read as data and never run, and a project page's XAML is held to the strict markup
+  rule at every trust level.
 
 ### Later
 - Run-time add and remove of controls, and an engine install with a version pin, are the next model-level

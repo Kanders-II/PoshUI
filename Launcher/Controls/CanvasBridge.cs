@@ -169,13 +169,23 @@ function Register-UIPageLoaded { param([Parameter(Mandatory,Position=0)]$Page,[P
     if ($__PoshUIAsyncJob) { throw 'Register-UIPageLoaded cannot be used in a background job.' }
     if (-not $global:__PoshUIPageLoaded.ContainsKey([string]$Page)) { $global:__PoshUIPageLoaded[[string]$Page] = New-Object System.Collections.ArrayList }
     [void]$global:__PoshUIPageLoaded[[string]$Page].Add($Script) }
-function __PoshUIEnterPage { param($Page,$Path)
+# A sealed project: opens the file so nothing can write to it, and returns the open file once its SHA-256 is the
+# sealed one. The caller loads the file while it is held, then disposes it.
+function __PoshUIOpenVerified { param($Path,$Hash)
+    $s = [System.IO.File]::Open($Path, 'Open', 'Read', 'Read')
+    try { $a = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider; try { $h = [System.BitConverter]::ToString($a.ComputeHash($s)).Replace('-','') } finally { $a.Dispose() } }
+    catch { $s.Dispose(); throw }
+    if ($h -ne $Hash) { $s.Dispose(); throw ""'$Path' has changed since the project was sealed. It was not run."" }
+    $s }
+function __PoshUIEnterPage { param($Page,$Path,$Hash)
     if ($Path -and -not $global:__PoshUIPagesRun.ContainsKey($Page)) {
+        $__held = $null
+        if ($Hash) { $__held = __PoshUIOpenVerified $Path $Hash }
         $global:__PoshUIPagesRun[$Page] = $true
         $global:__PoshUICurrentPage = $Page
         # Its own module scope: two pages may each have an Update-List without stepping on each other.
         try { $null = New-Module -Name ('PoshUIPage.' + $Page) -ArgumentList $Path -ScriptBlock { param($__PoshUIPagePath) . $__PoshUIPagePath; Export-ModuleMember -Function @() -Variable @() -Alias @() } }
-        finally { $global:__PoshUICurrentPage = $null }
+        finally { $global:__PoshUICurrentPage = $null; if ($__held) { $__held.Dispose() } }
     }
     $global:UIEvent = @{ Name = $Page; Event = 'PageLoaded'; Page = $Page }
     foreach ($__h in @($global:__PoshUIPageLoaded[[string]$Page])) { if ($__h) { & $__h $global:UIEvent } } }
@@ -616,10 +626,11 @@ $InformationPreference = 'Continue'
         {
             if (_disposed || string.IsNullOrEmpty(page)) return;
             string path = codeBehind;
+            string hash = null;
             if (!string.IsNullOrEmpty(path))
             {
                 string why;
-                if (!TrustPolicy.IsPathAllowed(path, out why))
+                if (!CheckPageScript(path, out hash, out why))
                 {
                     AuditLogger.LogSecurityViolation("Page script refused", page + ": " + why);
                     Diag("Page '" + page + "': its script was refused: " + why);
@@ -636,8 +647,18 @@ $InformationPreference = 'Continue'
             RunGated("page " + page, ps =>
             {
                 lock (_pendingEvents) { _pendingEvents.Remove(key); }
-                ps.AddCommand("__PoshUIEnterPage").AddArgument(page).AddArgument(path);
+                ps.AddCommand("__PoshUIEnterPage").AddArgument(page).AddArgument(path).AddArgument(hash);
             });
+        }
+
+        /// <summary>May this page script run? Not when strict trust puts it outside the app folder, and not when the
+        /// project is sealed and the script is not one of its files. <paramref name="hash"/> is the SHA-256 the file
+        /// must have when it is loaded (null when the project is not sealed).</summary>
+        public static bool CheckPageScript(string path, out string hash, out string why)
+        {
+            hash = null;
+            if (!TrustPolicy.IsPathAllowed(path, out why)) return false;
+            return TrustPolicy.TryGetExpectedHash(path, out hash, out why);
         }
 
         /// <summary>One pipeline on the action runspace, in turn with the actions; errors are logged and the first is toasted.</summary>

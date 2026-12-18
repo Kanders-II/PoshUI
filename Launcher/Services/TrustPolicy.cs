@@ -1,6 +1,7 @@
 // Copyright (c) 2025 Kanders-II. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 
@@ -147,6 +148,72 @@ namespace Launcher.Services
             }
             catch (System.Xml.XmlException ex) { return "is not well-formed XML: " + ex.Message; }
             return null;
+        }
+
+        // ── A sealed project ────────────────────────────────────────────────────────────────────────────────
+        // Show-PoshUIProject -RequireSigned checks the project's signed catalog and then sends, with the definition,
+        // the SHA-256 of every file the engine will load from disk later (page XAML, page scripts, backend files).
+        // The engine holds each load to that hash, so a file changed after the check is refused, not run.
+        private static Dictionary<string, string> _integrity;
+        private static readonly System.Text.RegularExpressions.Regex Sha256Text = new System.Text.RegularExpressions.Regex("^[0-9A-Fa-f]{64}$");
+
+        /// <summary>True when the definition carries the hashes of a sealed project.</summary>
+        public static bool IsSealed { get { return _integrity != null; } }
+
+        /// <summary>The definition's Integrity map (full path -> SHA-256 in hex); null or empty means not sealed.
+        /// An entry whose hash is not 64 hex digits is dropped, so its file is refused as not part of the project.</summary>
+        public static void SetIntegrity(IDictionary<string, string> hashes)
+        {
+            if (hashes == null || hashes.Count == 0) { _integrity = null; return; }
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in hashes)
+            {
+                var h = (kv.Value ?? "").Trim();
+                if (!Sha256Text.IsMatch(h)) continue;
+                try { d[Path.GetFullPath(kv.Key)] = h.ToUpperInvariant(); } catch { }
+            }
+            _integrity = d;
+            LoggingService.Info("Sealed project: " + d.Count + " file(s) are held to their hash", component: "TrustPolicy");
+        }
+
+        /// <summary>The hash a file must have. True with a null hash when the project is not sealed; false, with the
+        /// reason, when it is sealed and the file is not one of its files.</summary>
+        public static bool TryGetExpectedHash(string path, out string hash, out string reason)
+        {
+            hash = null; reason = null;
+            var map = _integrity;
+            if (map == null) return true;
+            try { if (map.TryGetValue(Path.GetFullPath(path), out hash)) return true; }
+            catch (Exception ex) { reason = "'" + path + "': " + ex.Message; return false; }
+            hash = null;
+            reason = "'" + path + "' is not part of the sealed project";
+            return false;
+        }
+
+        /// <summary>SHA-256 in upper-case hex. The CryptoServiceProvider class, so it also works under the FIPS policy.</summary>
+        public static string Sha256Hex(byte[] bytes)
+        {
+            using (var sha = new System.Security.Cryptography.SHA256CryptoServiceProvider())
+                return BitConverter.ToString(sha.ComputeHash(bytes ?? new byte[0])).Replace("-", "");
+        }
+
+        /// <summary>Reads a text file the definition names. In a sealed project the bytes read must have the sealed
+        /// hash, and the text returned is decoded from those same bytes.</summary>
+        public static bool ReadVerified(string path, out string text, out string reason)
+        {
+            text = null;
+            string hash;
+            if (!TryGetExpectedHash(path, out hash, out reason)) return false;
+            byte[] bytes;
+            try { bytes = File.ReadAllBytes(path); }
+            catch (Exception ex) { reason = "'" + path + "': " + ex.Message; return false; }
+            if (hash != null && !string.Equals(Sha256Hex(bytes), hash, StringComparison.OrdinalIgnoreCase))
+            {
+                reason = "'" + path + "' has changed since the project was sealed";
+                return false;
+            }
+            using (var r = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, true)) text = r.ReadToEnd();
+            return true;
         }
 
         /// <summary>At strict trust in app mode, a file the definition names must be inside the app folder.</summary>

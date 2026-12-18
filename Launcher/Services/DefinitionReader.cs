@@ -44,6 +44,7 @@ namespace Launcher.Services
                 AllowCancel = B(d, "AllowCancel", true), GridColumns = I(d, "GridColumns", 2),
                 Branding = MapBranding(Get(d, "Branding")), Steps = new List<UIStepJson>(),
                 Backend = StrList(Get(d, "Backend")) ?? new List<string>(),
+                Integrity = StrDict(Get(d, "Integrity")),
             };
             foreach (var s in AsList(Get(d, "Steps"))) { var st = MapStep(s); if (st != null) def.Steps.Add(st); }
             return def;
@@ -142,6 +143,12 @@ namespace Launcher.Services
             };
             if (def.Branding != null) d["Branding"] = ToObject(def.Branding);
             if (def.Backend != null && def.Backend.Count > 0) d["Backend"] = new List<object>(def.Backend);
+            if (def.Integrity != null && def.Integrity.Count > 0)
+            {
+                var hashes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in def.Integrity) hashes[kv.Key] = kv.Value;
+                d["Integrity"] = hashes;
+            }
             var steps = new List<object>();
             if (def.Steps != null) foreach (var s in def.Steps) steps.Add(ToObject(s));
             d["Steps"] = steps;

@@ -65,5 +65,5 @@ Export-ModuleMember -Function @(
     'Set-UICanvasValue', 'Set-UICanvasProperty', 'Get-UICanvasValue', 'Show-UICanvasPage', 'Submit-UICanvas',
     'Lock-UICanvasNavigation', 'Unlock-UICanvasNavigation', 'Set-UICanvasState', 'Get-UICanvasState', 'Set-UICanvasTheme', 'Get-UICanvasTheme', 'Set-UICanvasPageBadge', 'Set-UICanvasStatus', 'New-PoshUIApp', 'Set-UICanvasAnimate', 'Start-UICanvasAsync', 'Stop-UICanvasAsync', 'Get-UICanvasAsync', 'Show-UICanvasToast', 'Show-UICanvasDialog', 'Show-UICanvasFlyout', 'Show-UICanvasWindow', 'Close-UICanvasWindow', 'Select-UICanvasFolder', 'Select-UICanvasFile',
     'Install-PoshUIVSCode',
-    'Show-PoshUIProject', 'New-PoshUIProject', 'Register-UIAction', 'Register-UIPageLoaded'
+    'Show-PoshUIProject', 'New-PoshUIProject', 'Protect-PoshUIProject', 'Register-UIAction', 'Register-UIPageLoaded'
 ) -Alias @('Get-UIValue', 'Set-UIValue', 'Set-UIProperty', 'Show-UIPage', 'Start-UIAsync')

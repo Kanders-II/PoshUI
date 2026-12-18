@@ -12,7 +12,7 @@
 
 $script:ProjectKeys = 'Title', 'Description', 'Theme', 'Look', 'Navigation', 'Width', 'Height', 'MinWidth', 'MinHeight',
     'SidebarHeaderText', 'SidebarHeaderIcon', 'WindowTitleIcon', 'WindowTitleText', 'HideTitleBar', 'AllowCancel',
-    'Library', 'Pages', 'Colors'
+    'Library', 'Pages', 'Colors', 'RequireSigned'
 $script:ProjectPageKeys = 'Name', 'Title', 'Icon', 'Description', 'Xaml', 'Script', 'Hidden', 'Parent', 'Padding'
 
 function script:Resolve-PoshUIProjectFile([string]$Root, [string]$Path, [string]$What) {
@@ -33,6 +33,114 @@ function script:Read-PoshUIProjectData([string]$Path) {
     if (-not $table) { throw "Show-PoshUIProject: '$Path' must hold one table of settings: @{ Title = '...' }." }
     try { $table.SafeGetValue() }
     catch { throw "Show-PoshUIProject: '$Path' may only hold plain values (text, numbers, `$true/`$false, lists and tables), not commands or variables. $($_.Exception.InnerException.Message)" }
+}
+
+# A sealed project is one whose folder holds App.cat, a signed catalog of every file in it (Protect-PoshUIProject).
+# This checks the seal and returns the SHA-256 of each file in $Files. The check runs on a private copy of the folder
+# (under the user's own temp folder), and the hashes are taken from that same copy, so what is hashed is exactly what
+# was checked: a file swapped in the project folder during the check gains nothing, because the engine holds every
+# later load to these hashes.
+function script:Test-PoshUIProjectSeal([string]$Root, [string[]]$Files) {
+    $Root = $Root.TrimEnd('\')
+    if (-not (Test-Path -LiteralPath (Join-Path $Root 'App.cat') -PathType Leaf)) {
+        throw "Show-PoshUIProject: '$Root' must be sealed and is not: App.cat is missing. Run Protect-PoshUIProject on the folder and sign App.cat."
+    }
+    $Files = @($Files | Where-Object { $_ } | Select-Object -Unique)
+    foreach ($f in $Files) {
+        if (-not $f.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Show-PoshUIProject: '$f' is outside the project folder, so the seal does not cover it. A sealed project keeps its pages, scripts and library files inside the folder."
+        }
+    }
+    $temp = Join-Path ([System.IO.Path]::GetTempPath()) 'PoshUI'
+    [void][System.IO.Directory]::CreateDirectory($temp)
+    $snap = Join-Path $temp ('seal-' + [guid]::NewGuid().ToString('N'))
+    $sha = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider   # this class also works under the FIPS policy
+    try {
+        Copy-Item -LiteralPath $Root -Destination $snap -Recurse -Force -ErrorAction Stop
+        $cat = Join-Path $snap 'App.cat'
+        $check = Test-FileCatalog -Path $snap -CatalogFilePath $cat -Detailed -FilesToSkip 'App.cat' -ErrorAction Stop
+        if ($check.Status -ne 'Valid') {
+            $now = $check.PathItems; $was = $check.CatalogItems
+            $diff = @(foreach ($k in $was.Keys) { if (-not $now.ContainsKey($k)) { "$k (missing)" } elseif ($now[$k] -ne $was[$k]) { "$k (changed)" } }) +
+                    @(foreach ($k in $now.Keys) { if (-not $was.ContainsKey($k)) { "$k (added)" } })
+            $list = if ($diff.Count -gt 0) { ($diff | Sort-Object | Select-Object -First 8) -join ', ' } else { 'the catalog could not be read' }
+            throw "Show-PoshUIProject: '$Root' does not match its seal: $list. If the change is yours, run Protect-PoshUIProject again and sign App.cat."
+        }
+        $sig = Get-AuthenticodeSignature -LiteralPath $cat
+        if ($sig.Status -ne 'Valid') {
+            throw "Show-PoshUIProject: '$Root' must be sealed with a trusted signature and App.cat is '$($sig.Status)'. Sign App.cat with a code-signing certificate this computer trusts."
+        }
+        Write-Verbose "Show-PoshUIProject: sealed by $($sig.SignerCertificate.Subject)"
+        $hashes = @{}
+        foreach ($f in $Files) {
+            $hashes[$f] = [System.BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes((Join-Path $snap $f.Substring($Root.Length + 1))))).Replace('-', '')
+        }
+        $hashes
+    }
+    finally {
+        $sha.Dispose()
+        if (Test-Path -LiteralPath $snap) { Remove-Item -LiteralPath $snap -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Protect-PoshUIProject {
+    <#
+    .SYNOPSIS
+    Seals a PoshUI project: writes App.cat, a catalog of every file in the project folder, ready to be signed.
+    .DESCRIPTION
+    A project is a folder of loose files, so whoever can write to the folder can change what the app runs. A seal
+    closes that: App.cat records the hash of every file in the folder, and your code-signing signature on App.cat
+    says the record is yours. Show-PoshUIProject -RequireSigned then starts the project only when App.cat carries a
+    signature this computer trusts and every file matches it - nothing changed, nothing added, nothing removed -
+    and the engine refuses any page, page script or library file that changes after that.
+
+    Sign App.cat with -Certificate, or afterwards with your own signing tool (signtool, Set-AuthenticodeSignature).
+    Seal again after every change to the project. Keep files the app writes (logs, results) outside the folder.
+
+    The requirement itself must come from somewhere the project folder cannot change: the -RequireSigned switch in
+    the script or shortcut that starts the app, or the POSHUI_REQUIRE_SIGNED=1 environment variable set for the
+    computer. RequireSigned = $true in App.psd1 also turns it on, but App.psd1 is one of the files being protected.
+    .PARAMETER Path
+    The project folder, or its App.psd1. Default: the current folder.
+    .PARAMETER Certificate
+    A code-signing certificate to sign App.cat with. Without it App.cat is written unsigned for you to sign.
+    .PARAMETER TimestampServer
+    A timestamp server URL, so the signature stays valid after the certificate expires. Used with -Certificate.
+    .EXAMPLE
+    Protect-PoshUIProject .\MyTool -Certificate (Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert)[0]
+    Show-PoshUIProject .\MyTool -RequireSigned
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Position = 0)][string]$Path = '.',
+        [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,
+        [string]$TimestampServer
+    )
+    $item = Get-Item -LiteralPath $Path -ErrorAction Stop
+    $root = if ($item.PSIsContainer) { $item.FullName } else { Split-Path -Parent $item.FullName }
+    $cat = Join-Path $root 'App.cat'
+    if (-not $PSCmdlet.ShouldProcess($root, 'Seal the PoshUI project (write App.cat)')) { return }
+
+    # Built outside the folder, so the catalog never lists itself, then moved in over the old one.
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ('poshui-seal-' + [guid]::NewGuid().ToString('N'))
+    [void][System.IO.Directory]::CreateDirectory($work)
+    try {
+        if (Test-Path -LiteralPath $cat) { Remove-Item -LiteralPath $cat -Force }
+        $tmp = Join-Path $work 'App.cat'
+        [void](New-FileCatalog -Path $root -CatalogFilePath $tmp -CatalogVersion 2 -ErrorAction Stop)
+        Move-Item -LiteralPath $tmp -Destination $cat -Force
+    }
+    finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+
+    $status = 'NotSigned'
+    if ($Certificate) {
+        $sign = @{ FilePath = $cat; Certificate = $Certificate; HashAlgorithm = 'SHA256' }
+        if ($TimestampServer) { $sign.TimestampServer = $TimestampServer }
+        $status = [string](Set-AuthenticodeSignature @sign -ErrorAction Stop).Status
+    }
+    else { Write-Warning "Protect-PoshUIProject: App.cat is written but not signed. Sign it with your code-signing certificate before the project is started with -RequireSigned." }
+    $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.FullName -ne $cat }).Count
+    [pscustomobject]@{ Catalog = $cat; Files = $files; Signature = $status }
 }
 
 function Show-PoshUIProject {
@@ -68,13 +176,18 @@ function Show-PoshUIProject {
     The project folder, or its App.psd1. Default: the current folder.
     .PARAMETER Validate
     Build and check the definition without opening the window (as Show-PoshUICanvas -Validate).
+    .PARAMETER RequireSigned
+    Start the project only when it is sealed: App.cat (see Protect-PoshUIProject) carries a signature this computer
+    trusts and every file in the folder matches it. The engine must be the signed build, and it refuses any page,
+    page script or library file that changes afterwards. Also on with POSHUI_REQUIRE_SIGNED=1 in the environment,
+    or RequireSigned = $true in App.psd1; none of the three can turn it off for the others.
     .EXAMPLE
     Show-PoshUIProject .\MyTool
     #>
     [CmdletBinding()]
     param(
         [Parameter(Position = 0)][string]$Path = '.',
-        [switch]$Validate, [switch]$NoWait, [switch]$AppDebug
+        [switch]$Validate, [switch]$NoWait, [switch]$AppDebug, [switch]$RequireSigned
     )
 
     $item = Get-Item -LiteralPath $Path -ErrorAction Stop
@@ -134,7 +247,15 @@ function Show-PoshUIProject {
     if ($app.HideTitleBar) { $new.HideTitleBar = $true }
     if ($library.Count -gt 0) { $new.Backend = $library }
 
+    # A sealed project: check the seal before anything is built, and hand the engine the hash of every file it will
+    # load from disk, so a file that changes after this check is refused there.
+    $sealed = $null
+    if ($RequireSigned -or $env:POSHUI_REQUIRE_SIGNED -eq '1' -or $app.RequireSigned) {
+        $sealed = Test-PoshUIProjectSeal $root (@($pages | ForEach-Object { $_.Xaml; $_.Script }) + $library)
+    }
+
     [void](New-PoshUICanvas @new)
+    if ($sealed) { $Global:_PoshUICanvas.Definition.Integrity = $sealed }
     if ($app.Colors -is [System.Collections.IDictionary]) {
         $colors = @{}
         foreach ($mode in 'Light', 'Dark') { if ($app.Colors[$mode] -is [System.Collections.IDictionary]) { $colors[$mode] = $app.Colors[$mode] } }

@@ -83,8 +83,9 @@ live. The scripts inside are stand-ins; the structure is what you take away.
   as a named background job; `Start-UICanvasAsync -Name`, `Get-UICanvasAsync` and `Stop-UICanvasAsync` manage
   jobs; every error is logged under the job's name and the first is toasted.
   → [Runtime & Interactivity](Docs/agent/03-runtime-and-interactivity.md)
-- **Security you can point at.** User-only temp files, escaped generated code, a signature check on the engine,
-  and an opt-in strict trust that refuses island markup that can reach code.
+- **Security you can point at.** User-only temp files, escaped generated code, a signed module that starts only
+  its signed engine, projects you can seal with your own signature, and an opt-in strict trust that refuses island
+  markup that can reach code.
   → [Security / trust model](Docs/Canvas-Reference.md#security--trust-model)
 - **Your backend in every action.** `New-PoshUICanvas -Backend .\Ops.ps1` loads your own functions into every
   runspace an action runs in, background jobs included - actions stay a few lines and call your functions by name.
@@ -214,7 +215,7 @@ $result.ServerName
 - **Your Backend in Every Action** - `New-PoshUICanvas -Backend .\Ops.ps1` loads your functions into every runspace an action runs in, background jobs included *(v2.0)*
 - **Made for VS Code** - Tab completion of your controls, properties, state keys and pages in any PowerShell editor; `Install-PoshUIVSCode` adds snippets for apps, actions and async jobs *(v2.0)*
 - **Authoring Diagnostics** - Unread properties, duplicate names and controls that fail to build are reported by name, never dropped in silence
-- **Security Hardened** - User-only temp files, escaped generated code, DPAPI-protected secrets, a signature check on the engine, and an opt-in strict trust for island markup *(v2.0)*
+- **Security Hardened** - User-only temp files, escaped generated code, DPAPI-protected secrets, a signed module that starts only its signed engine, sealed projects (`Protect-PoshUIProject`), and an opt-in strict trust for island markup *(v2.0)*
 - **CMTrace Logging** - Enterprise-ready audit trails
 - **Per-Monitor V2 DPI** - Stays crisp when moved between monitors with different scaling
 - **Zero Dependencies** - No third-party libraries or NuGet packages

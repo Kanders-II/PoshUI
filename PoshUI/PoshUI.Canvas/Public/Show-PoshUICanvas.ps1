@@ -61,6 +61,9 @@ function Show-PoshUICanvas {
 
     # Resolve PoshUI.exe (same search order as the Wizard module's Initialize-UIContext).
     $exe = Get-PoshUIEnginePath
+    # The signed release starts only the signed engine, and so does a sealed project (2.0). A source checkout, whose
+    # module is not signed, keeps the warning it gets at import.
+    Assert-PoshUIEngineSigned $exe -Sealed:([bool]$ui.Integrity)
 
     $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) 'PoshUI'
     [void][System.IO.Directory]::CreateDirectory($tempDir)

@@ -47,7 +47,7 @@ Quick orientation by category:
   `Set-UICanvasPageBadge`, `Set-UICanvasStatus`
 - **Secondary windows** — `New-UICanvasWindow` (authoring time) + `Show-UICanvasWindow` / `Close-UICanvasWindow` (runtime).
   A template is rebuilt on every open, so a control reading a file re-reads it each time
-- **Projects** — `Show-PoshUIProject`, `New-PoshUIProject` (an app as a folder of XAML pages); in a page script
+- **Projects** — `Show-PoshUIProject`, `New-PoshUIProject`, `Protect-PoshUIProject` (an app as a folder of XAML pages; a signed seal over it); in a page script
   `Register-UIAction`, `Register-UIPageLoaded`, and the short names `Get-UIValue`, `Set-UIValue`, `Set-UIProperty`,
   `Show-UIPage`, `Start-UIAsync`. See [Projects](/canvas/projects)
 - **Escape hatch** — `Add-UICanvasXaml` (splice raw WPF; `x:Name`'d elements stay drivable, and `-Actions` gives them scriptblocks)

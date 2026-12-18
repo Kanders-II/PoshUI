@@ -41,6 +41,8 @@ namespace Launcher.Services
             scriptData.SidebarHeaderIconOrientation = branding != null ? branding.SidebarHeaderIconOrientation : "Left";
             scriptData.WizardSteps = MapSteps(definition);
             if (definition.Backend != null) scriptData.Backend = definition.Backend.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            // A sealed project: set before anything is built, so every later load from disk is held to its hash.
+            TrustPolicy.SetIntegrity(definition.Integrity);
 
             return scriptData;
         }

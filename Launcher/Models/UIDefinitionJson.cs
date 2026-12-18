@@ -37,6 +37,11 @@ namespace Launcher.Models
         /// action runs in.</summary>
         [DataMember(Name = "Backend")]
         public List<string> Backend { get; set; } = new List<string>();
+
+        /// <summary>A sealed project (Show-PoshUIProject -RequireSigned): full path -> SHA-256 of every file the engine
+        /// loads from disk. Absent for everything else.</summary>
+        [DataMember(Name = "Integrity")]
+        public Dictionary<string, string> Integrity { get; set; }
     }
 
     [DataContract]

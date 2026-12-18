@@ -195,6 +195,45 @@ What the page has to supply:
   user must hear at once.
 - **Order.** Tab follows the order of the elements in the file; put them in reading order, or set `TabIndex`.
 
+## Sealing a project
+
+A project is a folder of loose files: whoever can write to the folder can change what the app runs. That matters
+most for an app that runs elevated, or from a share. A seal closes it.
+
+```powershell
+Protect-PoshUIProject .\MyTool -Certificate $cert      # writes and signs App.cat
+Show-PoshUIProject .\MyTool -RequireSigned
+```
+
+- **`Protect-PoshUIProject`** writes `App.cat`, a catalog with the hash of every file in the folder. Sign it with
+  `-Certificate`, or leave that out and sign `App.cat` with your own tool (`signtool`,
+  `Set-AuthenticodeSignature`). Seal again after every change.
+- **`-RequireSigned`** starts the project only when `App.cat` carries a signature this computer trusts and the
+  folder matches it exactly: nothing changed, nothing added, nothing removed. The error names the files that differ.
+- **After the check** the engine holds every file it loads to the hash that was checked: page XAML, page scripts,
+  `App.ps1` and the `Library` files. A file that changes while the app runs is refused, with a toast and an audit
+  line in the log, and is not run.
+- **The engine must be the signed build.** A sealed project is not started on an unsigned engine.
+
+Three things turn the requirement on, and none can turn it off for the others: the `-RequireSigned` switch,
+`POSHUI_REQUIRE_SIGNED=1` in the environment, and `RequireSigned = $true` in `App.psd1`.
+
+::: warning Where the requirement must live
+A seal only protects when the requirement comes from somewhere the project folder cannot change. Set
+`POSHUI_REQUIRE_SIGNED=1` for the computer, or put `-RequireSigned` in the script or shortcut that starts the app
+and protect that file. `RequireSigned` in `App.psd1` is a convenience: `App.psd1` is one of the files being
+protected, so someone who can edit it can remove the line.
+:::
+
+What a seal does not cover:
+
+- **Files outside the folder.** A page, script or library file outside the project folder is refused when the
+  project must be sealed.
+- **Files a module loads by itself.** A `.psd1` or `.psm1` library is held to its hash, and everything in the
+  folder is checked at start, but files that module loads later are not checked again.
+- **Files the app writes.** Keep logs and results outside the folder, or the folder no longer matches its seal.
+- **The same user.** Someone running as the user who starts the app can already do what the app can do.
+
 ## Limits
 
 - The window, title bar and navigation come from the engine; a page's XAML is the page's content.

@@ -203,6 +203,18 @@ the temp `result.json` is deleted after read.
   build (`POSHUI_SKIP_SIGCHECK=1` silences it for a development build). The engine checks its own signature at
   startup: logged in Release builds (`POSHUI_SIGNATURE_MODE=Warn`, the default there), audited at strict trust,
   and `POSHUI_SIGNATURE_MODE=Enforce` refuses to start unsigned.
+- **The signed release starts only the signed engine.** The release package's module files are signed, so the
+  module can load under an AllSigned execution policy once the publisher is trusted (PowerShell asks the first
+  time; each release is signed with its own short-lived, timestamped certificate). When the
+  module is the signed one, `Show-PoshUICanvas` refuses to start an engine whose signature is not valid;
+  `POSHUI_SIGNATURE_MODE=Warn` is the explicit way around it. A source checkout, whose module is not signed, keeps
+  the warning. `POSHUI_SIGNATURE_MODE=Enforce` makes the module refuse in a source checkout too.
+- **A sealed project.** `Protect-PoshUIProject` writes `App.cat`, a catalog of every file in a project folder,
+  for you to sign. `Show-PoshUIProject -RequireSigned` (or `POSHUI_REQUIRE_SIGNED=1`, or `RequireSigned` in
+  `App.psd1`) starts the project only when the catalog's signature is trusted and the folder matches it, only on
+  the signed engine, and sends the engine the SHA-256 of every file it will load. The engine refuses a page, page
+  script or library file that no longer has that hash, or that the seal does not name. Project pages are held to
+  the strict markup rule at every trust level. → [Sealing a project](canvas/projects.md#sealing-a-project)
 - **Files on disk are the user's only.** The definition the module writes to `%TEMP%\PoshUI`, the result file,
   the test probe and a workflow's resume state are created with an ACL naming the current user alone (the
   folder has inheritance off); names are random; app mode writes no definition file at all.

@@ -2633,6 +2633,14 @@ namespace Launcher.Controls
                     Launcher.Services.AuditLogger.LogSecurityViolation("Markdown path refused", DescribeControl(c) + ": " + why);
                     md = "**[Markdown refused]** " + why;
                 }
+                else if (Launcher.Services.TrustPolicy.IsSealed)
+                {
+                    if (!Launcher.Services.TrustPolicy.ReadVerified(path, out md, out why))
+                    {
+                        Launcher.Services.AuditLogger.LogSecurityViolation("Markdown file refused", DescribeControl(c) + ": " + why);
+                        md = "**[Markdown refused]** " + why;
+                    }
+                }
                 else if (System.IO.File.Exists(path)) { try { md = System.IO.File.ReadAllText(path); } catch { } }
             }
             // Images named relative to the .md (![diagram](diagram.png)) are found beside it, not in the app's folder.
@@ -2946,7 +2954,15 @@ namespace Launcher.Controls
                     Launcher.Services.AuditLogger.LogSecurityViolation("Island path refused", DescribeControl(c) + ": " + why);
                     return new TextBlock { Text = "[Xaml refused] " + why, Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
                 }
-                if (System.IO.File.Exists(path)) { try { markup = System.IO.File.ReadAllText(path); } catch { } }
+                if (Launcher.Services.TrustPolicy.IsSealed)
+                {
+                    if (!Launcher.Services.TrustPolicy.ReadVerified(path, out markup, out why))
+                    {
+                        Launcher.Services.AuditLogger.LogSecurityViolation("Island file refused", DescribeControl(c) + ": " + why);
+                        return new TextBlock { Text = "[Xaml refused] " + why, Foreground = Brush("#F87171"), TextWrapping = TextWrapping.Wrap };
+                    }
+                }
+                else if (System.IO.File.Exists(path)) { try { markup = System.IO.File.ReadAllText(path); } catch { } }
             }
             if (string.IsNullOrWhiteSpace(markup))
                 return new TextBlock { Text = "[Xaml: no -Markup or -Path]", Foreground = Brush("#F87171") };
