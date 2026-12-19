@@ -1,14 +1,14 @@
 # Migration Guide
 
-PoshUI 2.0 is one module, PoshUI.Canvas, and one engine, PoshUI.exe. This guide covers moving from 1.5.3 to
+PoshUI 2.0 is one module, PoshUI.Canvas, and one engine, PoshUI.exe. This guide covers moving from 1.5 to
 2.0. The older move from PoshWizard 1.x to PoshUI is at the end, kept for scripts that still carry it.
 
-## 1.5.3 to 2.0
+## 1.5 to 2.0
 
 ### What changed
 
 - **The three modules are gone.** PoshUI.Wizard, PoshUI.Dashboard and PoshUI.Workflow, their engine views, doc
-  pages and examples were removed from the repository. 1.5.3 is the last release that carries them, and its
+  pages and examples were removed from the repository. 1.5.1 is the last release that carries them, and its
   package stays available.
 - **The engine renders Canvas definitions only.** It no longer reflects over a script's `param()` block, and the
   `--unrestricted` switch is gone.
@@ -46,7 +46,7 @@ contains a quote or a line break, 2.0 refuses it: the name is used inside genera
 
 - The module requires engine 2.0.0 and warns at import when the engine it finds is older, or when it is not the
   signed build (`POSHUI_SKIP_SIGCHECK=1` silences the second warning for a development build).
-- The engine still reads a 1.5.3 definition file (unknown keys are ignored, the `*Json` string keys are still
+- The engine still reads a 1.5 definition file (unknown keys are ignored, the `*Json` string keys are still
   read in 2.0). A 2.0 definition does not load on a 1.5 engine.
 - App mode: an app built with `New-PoshUIApp` on the 2.0 engine hands its definition over in-process and writes
   nothing to `%TEMP%`. Rebuild the app's exe with `New-PoshUIApp` to pick that up; an app exe built from 1.5
@@ -62,7 +62,7 @@ contains a quote or a line break, 2.0 refuses it: the name is used inside genera
 
 ### If you still need a wizard, dashboard or workflow script
 
-Stay on 1.5.3 for that script: its package is unchanged. The Canvas module has had its own wizard pages
+Stay on 1.5.1 for that script: its package is unchanged. The Canvas module has had its own wizard pages
 (`Add-UICanvasWizardNav`), dashboard cards (`Add-UICanvasMetricCard`, `Add-UICanvasChartCard`,
 `Add-UICanvasScriptCard`) and workflow runner (`Add-UICanvasWorkflow`, with `-Engine` for the engine-native
 executor with retry, timeouts, skip conditions and reboot-resume) since 1.4; moving a script over is a rewrite of
@@ -74,7 +74,7 @@ its page definitions, not of its automation.
 
 PoshWizard was rebranded to **PoshUI** and split into modules; the "Wizard" prefix in cmdlet names became "UI"
 (`Add-WizardTextBox` → `Add-UITextBox`), with aliases for the old names. Those cmdlets and aliases shipped with
-PoshUI.Wizard, which 2.0 no longer carries: a PoshWizard 1.x script runs on PoshUI 1.5.3, the last release with
+PoshUI.Wizard, which 2.0 no longer carries: a PoshWizard 1.x script runs on PoshUI 1.5.1, the last release with
 that module, and moves to 2.0 as a Canvas script.
 
 ## Need Help?

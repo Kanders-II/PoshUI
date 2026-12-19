@@ -282,7 +282,7 @@ inside the app folder, and the reflection fallback of `Set-UICanvasProperty` is 
 **Cause:** `POSHUI_SIGNATURE_MODE=Enforce` is set and the engine is unsigned or its signature is invalid.
 **Solution:** Use the signed release engine, or unset the variable for a development build.
 
-### A definition saved by 1.5.3 won't open
+### A definition saved by 1.5 won't open
 It should: the engine ignores keys it doesn't know, so an older definition still loads. If the file itself is
 bad, the engine's reader says so with the position of the problem; nesting deeper than 64 levels or a file
 over 10 MB is refused.

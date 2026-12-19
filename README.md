@@ -93,7 +93,7 @@ IT professionals, system administrators, and DevOps engineers who want to make t
   navigation and title-bar buttons and hears toasts and the status line.
 - **One module, one engine.** PoshUI.Canvas is PoshUI. The three modules that rendered through compiled views
   (Wizard, Dashboard, Workflow) left with 2.0, and the engine that carried both worlds is half the size it was.
-  Canvas scripts written for 1.5 run unchanged; 1.5.3 stays available for the old modules.
+  Canvas scripts written for 1.5 run unchanged; 1.5.1 stays available for the old modules.
   → [Migration guide](Docs/changelogs/migration-guide.md)
 - **Data goes over as objects.** `-Properties` values may nest, data-grid rows are projected to their columns
   before they leave the script, and an app built with `New-PoshUIApp` hands its definition to the engine

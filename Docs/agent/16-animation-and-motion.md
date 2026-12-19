@@ -356,8 +356,8 @@ Navigating to a page builds a **new** `CanvasViewModel` and re-registers its con
 every entry, including navigating *back*. Measured: a two-page ping-pong driven purely by load hooks bounces
 continuously, about every 1.26s, for as long as you leave it running.
 
-Since 1.5.2 the immediate tick **waits for the runspace** when an action holds it, so a page shown from a
-click gets its hook as soon as the click returns. Engines before 1.5.2 skipped that tick when the runspace was
+Since 2.0 the immediate tick **waits for the runspace** when an action holds it, so a page shown from a
+click gets its hook as soon as the click returns. Engines before 2.0 skipped that tick when the runspace was
 busy (`_gate.Wait(0)`), and the page silently missed its hook. If your app must run on an older engine and
 something long-running may hold the gate when the page opens, arm from the navigating control's own action
 instead, which never had that check:

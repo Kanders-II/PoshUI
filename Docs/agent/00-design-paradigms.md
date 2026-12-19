@@ -37,7 +37,7 @@ Three consequences an author must internalise:
 
 ## 2. One module, many shapes
 
-Since 2.0 PoshUI is one module, `PoshUI.Canvas`; the Wizard, Dashboard and Workflow modules left with 2.0 (1.5.3
+Since 2.0 PoshUI is one module, `PoshUI.Canvas`; the Wizard, Dashboard and Workflow modules left with 2.0 (1.5.1
 is the release for a script that still uses them). Each of their shapes is a Canvas pattern:
 
 | If the app is… | Build it with | Where |
@@ -115,7 +115,7 @@ or your own (buttons with `-NavigateTo`, `Show-UICanvasPage`, a custom rail in `
   page-load hook.
 - **A page's hooks live while it shows.** Its `-Refresh` timers, state watchers and shortcuts are set up on
   each visit and dropped when the next page registers, so nothing ticks for a page you have left and a revisit
-  does not add a second set (before 1.5.2 they accumulated for the life of the app). `New-UICanvasState` seeds
+  does not add a second set (before 2.0 they accumulated for the life of the app). `New-UICanvasState` seeds
   only keys that do not exist yet, so state another page set, or an earlier visit set, survives the rebuild.
   The gate runspace persists for the life of the app, so a `$global:` set in one action is visible to the next
   — but never to your authoring script, and never to an async block.

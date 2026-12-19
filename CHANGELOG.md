@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
 compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
-for 1.5 run unchanged. 1.5.3 stays available as the last release with the three modules.
+for 1.5 run unchanged. 1.5.1 stays available as the last release with the three modules.
 
 ### Removed
 - **PoshUI.Wizard, PoshUI.Dashboard and PoshUI.Workflow**, their engine views, view models, services and model
-  fields, their tests, doc pages, examples and release-package entries. Git history keeps them; 1.5.3 is the
+  fields, their tests, doc pages, examples and release-package entries. Git history keeps them; 1.5.1 is the
   release to use for a script that still needs them. `Add-UICanvasWorkflow -Engine` keeps the engine-native
   workflow runner (steps on their own runspace, retry, timeouts, skip conditions, reboot-resume).
 - The engine's `.ps1` input (reflection over a script's `param()` block) and the `--unrestricted` switch. The
@@ -29,7 +29,7 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   a warning instead of the old "nested values do not round-trip" warning. `-Items`, `-Nodes`, `-Datasets`,
   toolbar `-Links`/`-Actions`, footer `-Links`, menu `-Items`, `New-UICanvasState`, `New-UICanvasWindow -Content`
   and `-Engine` workflow steps travel as objects; the engine still reads the 1.5 `*Json` string keys in 2.0 (they
-  go in a later release). A 1.5.3 definition still loads: unknown keys are ignored.
+  go in a later release). A 1.5 definition still loads: unknown keys are ignored.
 - **DataGrid rows are projected** to the `-Columns` (or the first row's properties) as scalars before they leave
   the script, so a `Get-Process` or `Import-Csv` row no longer drags its object graph into the definition.
 - **App mode hands the definition over in-process.** A script running inside its own app (`New-PoshUIApp`) gives
@@ -183,7 +183,7 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   pieces; they come on the cleaned engine, not in 2.0.
 - The `*Json` string keys the engine still reads for 1.5 definitions go in a later release.
 
-## [1.5.3] - 2026-11-06
+## 1.5.3 - 2026-11-06 (not published; shipped with 2.0.0)
 
 ### Fixed
 - **Both themes now declare the same keys.** `PrimaryBrush`, `SuccessBrush`, `DividerBrush`, the grey palette, the
@@ -210,7 +210,7 @@ for 1.5 run unchanged. 1.5.3 stays available as the last release with the three 
   longer looks like a cmdlet to anything that matches `Add-UICanvas*`.
 - The module requires engine 1.5.3 (the island events and `Dock='Fill'` live there).
 
-## [1.5.2] - 2026-11-03
+## 1.5.2 - 2026-11-03 (not published; shipped with 2.0.0)
 
 ### Changed
 - **Building a page is about twice as fast.** Every `Add-UICanvas*` cmdlet went through several helper calls,

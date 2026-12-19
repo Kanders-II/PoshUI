@@ -14,7 +14,7 @@ Download the latest version from the [GitHub Releases](https://github.com/Kander
    engine in `bin\`.
 
 ::: tip Still need the Wizard, Dashboard or Workflow module?
-2.0 ships Canvas only. 1.5.3 is the last release that carries the three legacy modules, and its package stays
+2.0 ships Canvas only. 1.5.1 is the last release that carries the three legacy modules, and its package stays
 available on the releases page.
 :::
 

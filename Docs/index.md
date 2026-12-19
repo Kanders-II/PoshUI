@@ -26,7 +26,7 @@ all you need, and XAML is there when you want it**: no WPF, XAML or C# knowledge
 - **Projects.** `Show-PoshUIProject` runs a folder of XAML pages, each with a script beside it.
   [Projects](./canvas/projects.md)
 - **One module.** PoshUI is now `PoshUI.Canvas` plus the engine. The Wizard, Dashboard and Workflow modules are
-  gone; Canvas builds forms, live pages and multi-step runs on one page type. 1.5.3 is the last release that
+  gone; Canvas builds forms, live pages and multi-step runs on one page type. 1.5.1 is the last release that
   carries them and its package stays available on the [releases page](https://github.com/Kanders-II/PoshUI/releases).
 - **Data travels as objects.** A `-Properties` value can be nested (hashtables, arrays, objects), a data grid
   takes `Get-Process` or `Import-Csv` rows as they are, and tree nodes, chart series, menus and workflow steps
