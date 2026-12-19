@@ -28,7 +28,7 @@ in XAML, a project runs your `.xaml` pages with a PowerShell script beside each.
 This is my contribution to the PowerShell community, combining the flexibility of PowerShell with the polish of WPF to create something that IT professionals can actually use in their daily work.
 
 **What PoshUI Does:**  
-Turn your PowerShell automation into professional free-form apps — wizards, dashboards, workflows, consoles and
+Turn your PowerShell automation into professional free-form apps — guided forms, live status pages, consoles and
 tools in one page or many — from familiar PowerShell cmdlets or your own XAML pages, in the Fluent look or a
 theme of your own. Ship a script as its own `.exe`; every app works by keyboard and screen reader, and a project
 can be sealed with your signature.
@@ -145,12 +145,12 @@ Add-UICanvasButton 'Greet' -Style Accent -Action {
 Show-PoshUICanvas
 ```
 
-One page can be a **wizard** (`Add-UICanvasWizardNav` gates each step on its required fields), a **dashboard**
-(metric cards, charts, data grids, script cards that stream a script's output) or a **workflow**
-(`Add-UICanvasWorkflow`), and most apps mix them — plus tabs, menus, splitters, live reactive state, animation,
+One page can be a **step-by-step form** (`Add-UICanvasWizardNav` gates each step on its required fields), a
+**live status page** (metric cards, charts, data grids, script cards that stream a script's output) or a **run of
+steps** (`Add-UICanvasWorkflow`), and most apps mix them — plus tabs, menus, splitters, live reactive state, animation,
 secondary windows, and a raw-XAML escape hatch for anything the cmdlets don't cover.
 
-Its **engine-native workflow runner** (`-Engine`) runs steps on their own runspace, so progress and elapsed time
+Its **engine-native step runner** (`-Engine`) runs steps on their own runspace, so progress and elapsed time
 stay live during a long step, with per-step retry, timeouts, skip conditions and reboot-resume.
 
 **Ship it as an app**: `New-PoshUIApp` turns the script into `MyApp.exe` — a signed copy of PoshUI.exe plus a
@@ -260,7 +260,7 @@ $result.ServerName
 ## Key Features
 
 - **Nearly 90 Cmdlets** - Text, numbers, dates, passwords, pickers, dropdowns, lists, grids, trees, tabs, menus, splitters, cards, charts, markdown, images, consoles, and more, in free-form or layout pages
-- **Wizards, Dashboards and Workflows in One Page** - Gated wizard navigation, metric and chart cards, script cards that stream output, and a workflow runner with progress, retry, timeouts, skip conditions and reboot-resume
+- **Guided Forms, Live Pages and Step Runs in One Page** - Gated step navigation, metric and chart cards, script cards that stream output, and a step runner with progress, retry, timeouts, skip conditions and reboot-resume
 - **The Async Lane** - `-Async` runs an action as a named background job; list and stop jobs; every error is logged and toasted *(v2.0)*
 - **Data as Objects** - Nested `-Properties`, projected grid rows, an in-process hand-off in app mode *(v2.0)*
 - **Ship as an App** - `New-PoshUIApp` makes `MyApp.exe` with your icon, an admin prompt if it needs one, and shortcuts

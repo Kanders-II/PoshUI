@@ -13,8 +13,8 @@ scaffolding, no build step, and no XAML unless you want it ([projects](./canvas/
 - The full WPF panel set (Grid, VStack, HStack, Wrap, Dock, absolute X/Y) with Card / Panel / Expander / **Tabs**
   / **Viewbox** containers and a **GridSplitter** for resizable panes
 - Some 55 control types, plus **menu bars**, charts, reactive state, animation, secondary windows and shortcuts
-- **Three app shapes on one page type**: forms and wizards with gated Back/Next, dashboards with live cards, and
-  an engine-native workflow runner with per-step retry, timeouts, skip conditions and reboot-resume
+- **Three app shapes on one page type**: step-by-step forms with gated Back/Next, live pages with cards and
+  charts, and an engine-native step runner with per-step retry, timeouts, skip conditions and reboot-resume
 - **A background lane on any action**: `-Async` runs a button, shortcut, card or state-watcher action as a
   named job, so a long scan or install never freezes the window
 - **Declarative cascading fields** (`-DependsOn` / `-OptionsScript`) and **master/detail grids** (`-OnChange`)
@@ -68,15 +68,15 @@ start time, seconds, whether a stop was asked for) and `Stop-UICanvasAsync` asks
 
 ---
 
-## Forms, Dashboards and Workflows
+## Forms, Live Pages and Step Runs
 
-**Forms and wizards**: multi-page flows with `Add-UICanvasWizardNav`, required fields (`-Require`), a
+**Step-by-step forms**: multi-page flows with `Add-UICanvasWizardNav`, required fields (`-Require`), a
 `-Validate` block that returns the error to show, step indicators and navigation locking.
 
-**Dashboards**: metric, status, table and chart cards, `-Refresh` on any value, reactive state binding,
+**Live pages**: metric, status, table and chart cards, `-Refresh` on any value, reactive state binding,
 data-driven repeaters, and `Add-UICanvasScriptCard` for a job that streams its output into the card.
 
-**Workflows**: declare steps with `Add-UICanvasWorkflowStep`, then `Add-UICanvasWorkflow -Engine` runs them on
+**Step runs**: declare steps with `Add-UICanvasWorkflowStep`, then `Add-UICanvasWorkflow -Engine` runs them on
 their own runspace with live progress, retry, timeouts, skip conditions and reboot-resume.
 
 ```powershell
