@@ -8,8 +8,7 @@ PoshUI 2.0 is one module, PoshUI.Canvas, and one engine, PoshUI.exe. This guide 
 ### What changed
 
 - **The three modules are gone.** PoshUI.Wizard, PoshUI.Dashboard and PoshUI.Workflow, their engine views, doc
-  pages and examples were removed from the repository. 1.5.1 is the last release that carries them, and its
-  package stays available.
+  pages and examples were removed from the repository. 1.5.1 was the last release that carried them.
 - **The engine renders Canvas definitions only.** It no longer reflects over a script's `param()` block, and the
   `--unrestricted` switch is gone.
 - **Data goes over as objects.** The engine reads the definition with its own parser; nested values survive.
@@ -62,7 +61,7 @@ contains a quote or a line break, 2.0 refuses it: the name is used inside genera
 
 ### If you still need a wizard, dashboard or workflow script
 
-Stay on 1.5.1 for that script: its package is unchanged. The Canvas module has had its own wizard pages
+Keep that script on 1.5.1, the last release with those modules. The Canvas module has had its own wizard pages
 (`Add-UICanvasWizardNav`), dashboard cards (`Add-UICanvasMetricCard`, `Add-UICanvasChartCard`,
 `Add-UICanvasScriptCard`) and workflow runner (`Add-UICanvasWorkflow`, with `-Engine` for the engine-native
 executor with retry, timeouts, skip conditions and reboot-resume) since 1.4; moving a script over is a rewrite of

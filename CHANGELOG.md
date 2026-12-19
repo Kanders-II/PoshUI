@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
 compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
-for 1.5 run unchanged. 1.5.1 stays available as the last release with the three modules.
+for 1.5 run unchanged. 1.5.1 was the last release with the three modules.
 
 ### Removed
 - **PoshUI.Wizard, PoshUI.Dashboard and PoshUI.Workflow**, their engine views, view models, services and model
