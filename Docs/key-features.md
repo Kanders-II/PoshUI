@@ -1,13 +1,13 @@
 # Key Features
 
-PoshUI lets IT professionals build Windows 11-style interfaces with PowerShell cmdlets: no WPF, XAML or C#
-knowledge required.
+PoshUI lets IT professionals build Windows 11-style interfaces with PowerShell cmdlets. No WPF, XAML or C#
+knowledge is required; XAML is optional, for those who want to design pages in it.
 
 ## One Module, One Engine
 
 PoshUI is `PoshUI.Canvas`, a Windows PowerShell 5.1 module with 90 cmdlets, and `PoshUI.exe`, the WPF engine
-that renders what the module describes. A single `.ps1` is the application: no XAML, no MVVM, no project
-scaffolding, no build step.
+that renders what the module describes. A single `.ps1` is the application: no MVVM, no project
+scaffolding, no build step, and no XAML unless you want it ([projects](./canvas/projects.md)).
 
 **Core Capabilities:**
 - The full WPF panel set (Grid, VStack, HStack, Wrap, Dock, absolute X/Y) with Card / Panel / Expander / **Tabs**

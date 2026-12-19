@@ -7,8 +7,10 @@ Build real Windows apps from plain PowerShell, the PowerShell way.
 *PoshUI 2.0 in the Fluent look: `New-PoshUICanvas -Look Fluent` draws the window, the navigation and every control
 the Windows 11 way, in light and dark, with your accent colour. [Theming](./agent/05-theming.md#the-fluent-look)*
 
-PoshUI lets IT professionals create Windows 11-style interfaces with familiar PowerShell cmdlets: **no WPF, XAML
-or C# knowledge required**. One module, `PoshUI.Canvas`, describes the app; one engine, `PoshUI.exe`, draws it.
+PoshUI lets IT professionals create Windows 11-style interfaces with familiar PowerShell cmdlets. **PowerShell is
+all you need, and XAML is there when you want it**: no WPF, XAML or C# knowledge is required, and a
+[project](./canvas/projects.md) runs your own `.xaml` pages with a script beside each. One module,
+`PoshUI.Canvas`, describes the app; one engine, `PoshUI.exe`, draws it.
 
 ## What's new in 2.0
 
@@ -41,7 +43,7 @@ See the [changelog](./changelogs/changelog.md) for everything else.
 ## One module, one engine
 
 **Free-form apps.** Canvas gives you a blank page and 90 cmdlets. A single `.ps1` **is** the application: no
-XAML, no MVVM, no project scaffolding, no build step.
+MVVM, no project scaffolding, no build step, and no XAML unless you want it.
 
 ![Fluent pickers in light mode](/images/fluent/gallery-pickers-light.png)
 

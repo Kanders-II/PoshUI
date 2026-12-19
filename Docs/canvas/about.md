@@ -1,7 +1,7 @@
 # PoshUI Canvas
 
 **Describe an app in plain PowerShell — get a real native Windows app.**
-No XAML. No MVVM. No project scaffolding. No build step.
+No MVVM. No project scaffolding. No build step. XAML only if you want it.
 
 Canvas is the free-form authoring layer of PoshUI. A single `.ps1` file *is* the application: you declare
 controls with ordinary PowerShell cmdlets, and the PoshUI engine renders them as real WPF controls and runs

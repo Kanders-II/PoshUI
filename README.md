@@ -17,15 +17,21 @@
 
 ## Welcome to PoshUI
 
-PoshUI is a PowerShell UI framework that brings professional interfaces to your automation scripts. One module,
-PoshUI.Canvas, and one engine, PoshUI.exe: a single `.ps1` lays out a Windows 11-style app from nearly 90
-cmdlets, and the engine renders it and runs the script's actions. No WPF, XAML or C# knowledge required.
+PoshUI is a PowerShell UI framework that turns your automation scripts into Windows 11-style apps. One module,
+PoshUI.Canvas, and one engine, PoshUI.exe: a single `.ps1` lays out an app from nearly 90 cmdlets, and the
+engine renders it and runs the script's actions.
+
+**PowerShell is all you need, and XAML is there when you want it.** You can build a whole app without knowing
+WPF, XAML or C#. New in 2.0, the Fluent look draws every control the Windows 11 way, and if you prefer to design
+in XAML, a project runs your `.xaml` pages with a PowerShell script beside each.
 
 This is my contribution to the PowerShell community, combining the flexibility of PowerShell with the polish of WPF to create something that IT professionals can actually use in their daily work.
 
 **What PoshUI Does:**  
 Turn your PowerShell automation into professional free-form apps — wizards, dashboards, workflows, consoles and
-tools in one page or many — using familiar PowerShell cmdlets, and ship each one as its own `.exe`.
+tools in one page or many — from familiar PowerShell cmdlets or your own XAML pages, in the Fluent look or a
+theme of your own. Ship a script as its own `.exe`; every app works by keyboard and screen reader, and a project
+can be sealed with your signature.
 
 **Who It's For:**  
 IT professionals, system administrators, and DevOps engineers who want to make their automation accessible to help desk teams, colleagues, and end users who prefer a GUI over a command line.
@@ -124,7 +130,8 @@ IT professionals, system administrators, and DevOps engineers who want to make t
   </picture>
 </p>
 
-A single `.ps1` **is** the application — no XAML, no MVVM, no project scaffolding, no build step:
+A single `.ps1` **is** the application — no MVVM, no project scaffolding, no build step, and no XAML unless you
+want it ([XAML islands](Docs/canvas/about.md) and [projects](Docs/canvas/projects.md) take yours):
 
 ```powershell
 Import-Module PoshUI.Canvas
