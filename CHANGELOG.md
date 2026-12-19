@@ -7,9 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
-
-## [2.0.0] - 2026-12-17
+## [2.0.0] - 2026-12-18
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
 compiled views are gone, and the engine that carried both worlds is half the size it was. Canvas scripts written
