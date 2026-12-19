@@ -38,22 +38,6 @@ or C# knowledge required**. One module, `PoshUI.Canvas`, describes the app; one 
 
 See the [changelog](./changelogs/changelog.md) for everything else.
 
-## Earlier releases
-
-### 1.5.1: Launchpad, a whole app in half a minute
-
-![Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live switch to the light theme](/launchpad/launchpad.gif)
-
-*Launchpad, the learning example: a complete PoshUI app in half a minute. Every page is built from plain
-PowerShell scripts; the scripts inside are stand-ins, and the structure is what you take away.
-[See how it's built](./agent/17-structuring-an-app.md).*
-
-### 1.5.0: ship your script as an app
-
-![PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar](/canvas-showcase.gif)
-
-*The Canvas showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`.*
-
 ## One module, one engine
 
 **Free-form apps.** Canvas gives you a blank page and 90 cmdlets. A single `.ps1` **is** the application: no
@@ -81,6 +65,22 @@ Show-PoshUICanvas
   retry, timeouts, skip conditions and reboot-resume
 - Tabs, menus, splitters, cascading fields, master/detail grids, charts and reactive state
 - `New-PoshUIApp` turns the script into `MyApp.exe` with your icon and shortcuts, no console window
+
+## Earlier releases
+
+### 1.5.1: Launchpad, a whole app in half a minute
+
+![Launchpad, the learning example: a splash screen, pages built from plain scripts, a workflow paused for approval and resumed from the history page, and a live switch to the light theme](/launchpad/launchpad.gif)
+
+*Launchpad, the learning example: a complete PoshUI app in half a minute. Every page is built from plain
+PowerShell scripts; the scripts inside are stand-ins, and the structure is what you take away.
+[See how it's built](./agent/17-structuring-an-app.md).*
+
+### 1.5.0: ship your script as an app
+
+![PoshUI Canvas release showcase: animated splash, overview, live charts, motion demos and the themed calendar](/canvas-showcase.gif)
+
+*The Canvas showcase: one PowerShell script, included in the [release package](https://github.com/Kanders-II/PoshUI/releases) as `Examples\Showcase-Release.ps1`.*
 
 ## Platform
 
