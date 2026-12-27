@@ -6,10 +6,10 @@ PoshUI is portable. It does not need an installer and runs from any folder.
 
 Download the latest version from the [GitHub Releases](https://github.com/Kanders-II/PoshUI/releases) page.
 
-1. Download `PoshUI.v2.0.0.zip` (or the latest `PoshUI.v<version>.zip`). `bin\PoshUI.exe` inside it is Authenticode-signed.
+1. Download `PoshUI.v2.0.1.zip` (or the latest `PoshUI.v<version>.zip`). `bin\PoshUI.exe` inside it is Authenticode-signed.
 2. Right-click the ZIP file and select **Properties**.
 3. Check the **Unblock** box and click **OK**.
-4. Extract it anywhere you like, for example `C:\Tools`. You get one folder, `PoshUI v2.0.0\`, holding `bin\` (the
+4. Extract it anywhere you like, for example `C:\Tools`. You get one folder, `PoshUI v2.0.1\`, holding `bin\` (the
    engine), `PoshUI.Canvas\` (the module) and `Examples\` side by side. Keep them together: the module finds the
    engine in `bin\`.
 
@@ -39,7 +39,7 @@ To verify the installation, import the module and list its cmdlets:
 
 ```powershell
 # From the extracted folder; in a clone of the repo it's .\PoshUI\PoshUI.Canvas\...
-Import-Module ".\PoshUI v2.0.0\PoshUI.Canvas\PoshUI.Canvas.psd1" -Force
+Import-Module ".\PoshUI v2.0.1\PoshUI.Canvas\PoshUI.Canvas.psd1" -Force
 
 # Check for cmdlets
 Get-Command -Module PoshUI.Canvas
@@ -54,7 +54,7 @@ the module folder out on its own: it needs `bin\PoshUI.exe` beside it.
 
 ```powershell
 # for this session; add the line to your PowerShell profile to keep it
-$env:PSModulePath = "C:\Tools\PoshUI v2.0.0;$env:PSModulePath"
+$env:PSModulePath = "C:\Tools\PoshUI v2.0.1;$env:PSModulePath"
 
 Import-Module PoshUI.Canvas
 ```

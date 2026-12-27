@@ -31,7 +31,7 @@ PoshUI\
 
 ## Component roles
 
-- **Manifest (`.psd1`)**: module version (2.0.0) and exports. Targets Windows PowerShell 5.1; PowerShell 7 works
+- **Manifest (`.psd1`)**: module version (2.0.1) and exports. Targets Windows PowerShell 5.1; PowerShell 7 works
   for authoring.
 - **Loader (`.psm1`)**: warns when the engine it would launch is older than the module needs or is not the signed
   build (`POSHUI_SKIP_SIGCHECK=1` silences the second warning for a development build).
