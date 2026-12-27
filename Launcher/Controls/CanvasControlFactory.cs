@@ -3255,11 +3255,13 @@ namespace Launcher.Controls
                 rc.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
                 rb.AppendChild(rc);
                 reveal.Template = new ControlTemplate(typeof(System.Windows.Controls.Primitives.ToggleButton)) { VisualTree = rb };
-                reveal.MouseEnter += (s, e) => reveal.SetResourceReference(Control.BackgroundProperty, "FluentSubtleHoverBrush");
+                reveal.MouseEnter += (s, e) => reveal.SetResourceReference(Control.BackgroundProperty, "FluentInputHoverBrush");
+                // On the field's own colours, which a theme can set apart from the page (white fields on a dark page).
+                reveal.SetResourceReference(Control.ForegroundProperty, "FluentInputPlaceholderBrush");
                 reveal.MouseLeave += (s, e) => reveal.Background = System.Windows.Media.Brushes.Transparent;
             }
             reveal.Checked += (s, e) => { tb.Visibility = Visibility.Visible; pb.Visibility = Visibility.Collapsed; reveal.Foreground = AccentBrush(); };
-            reveal.Unchecked += (s, e) => { tb.Visibility = Visibility.Collapsed; pb.Visibility = Visibility.Visible; reveal.Foreground = TextSecondaryBrush(); };
+            reveal.Unchecked += (s, e) => { tb.Visibility = Visibility.Collapsed; pb.Visibility = Visibility.Visible; if (fluentPw) reveal.SetResourceReference(Control.ForegroundProperty, "FluentInputPlaceholderBrush"); else reveal.Foreground = TextSecondaryBrush(); };
 
             grid.Children.Add(pb);
             grid.Children.Add(tb);
@@ -3923,7 +3925,7 @@ namespace Launcher.Controls
         {
             hint.FontStyle = FontStyles.Normal;
             hint.FontSize = 14;
-            hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryForegroundBrush");
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "FluentInputPlaceholderBrush");
             hint.Margin = multiline ? new Thickness(13, 7, 11, 0) : new Thickness(13, 0, 11, 1);   // border 1 + padding 10 + the text view's own 2
         }
 

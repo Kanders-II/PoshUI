@@ -158,9 +158,9 @@
     <!-- A control fill with the Fluent stroke and a darker bottom edge; focused, the fill darkens and the
          bottom edge becomes a 2px accent line. -->
     <Style x:Key="FluentTextBoxStyle" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{DynamicResource BodyForegroundBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource FluentControlFillBrush}"/>
-        <Setter Property="CaretBrush" Value="{DynamicResource BodyForegroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FluentInputForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource FluentInputFillBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FluentInputForegroundBrush}"/>
         <Setter Property="SelectionBrush" Value="{DynamicResource FluentAccentBrush}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="10,5,10,6"/>
@@ -171,16 +171,16 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Grid SnapsToDevicePixels="True">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FluentControlStrokeBrush}" BorderThickness="1" CornerRadius="4"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FluentInputStrokeBrush}" BorderThickness="1" CornerRadius="4"/>
                         <Border x:Name="Edge" BorderBrush="{DynamicResource FluentControlStrokeBottomBrush}" BorderThickness="0,0,0,1" CornerRadius="0,0,4,4" Margin="1,0,1,0"/>
                         <!-- no Margin: the text box itself applies Padding inside its scroll host (twice made fields 40px tall) -->
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                       Focusable="False" HorizontalScrollBarVisibility="Hidden"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentControlHoverBrush}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputHoverBrush}"/></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentFieldFocusBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputFocusBrush}"/>
                             <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource FluentAccentBrush}"/>
                             <Setter TargetName="Edge" Property="BorderThickness" Value="0,0,0,2"/>
                         </Trigger>
@@ -196,9 +196,9 @@
     </Style>
 
     <Style x:Key="FluentPasswordBoxStyle" TargetType="PasswordBox">
-        <Setter Property="Foreground" Value="{DynamicResource BodyForegroundBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource FluentControlFillBrush}"/>
-        <Setter Property="CaretBrush" Value="{DynamicResource BodyForegroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FluentInputForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource FluentInputFillBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FluentInputForegroundBrush}"/>
         <Setter Property="SelectionBrush" Value="{DynamicResource FluentAccentBrush}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="10,5,10,6"/>
@@ -209,15 +209,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
                     <Grid SnapsToDevicePixels="True">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FluentControlStrokeBrush}" BorderThickness="1" CornerRadius="4"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource FluentInputStrokeBrush}" BorderThickness="1" CornerRadius="4"/>
                         <Border x:Name="Edge" BorderBrush="{DynamicResource FluentControlStrokeBottomBrush}" BorderThickness="0,0,0,1" CornerRadius="0,0,4,4" Margin="1,0,1,0"/>
                         <!-- no Margin: the text box itself applies Padding inside its scroll host (twice made fields 40px tall) -->
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentControlHoverBrush}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputHoverBrush}"/></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentFieldFocusBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputFocusBrush}"/>
                             <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource FluentAccentBrush}"/>
                             <Setter TargetName="Edge" Property="BorderThickness" Value="0,0,0,2"/>
                         </Trigger>
@@ -235,9 +235,9 @@
     <!-- ── combo box ─────────────────────────────────────────────────────── -->
     <Style x:Key="CanvasComboBoxStyle" TargetType="ComboBox">
         <Setter Property="MinHeight" Value="32"/>
-        <Setter Property="Background" Value="{DynamicResource FluentControlFillBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource BodyForegroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource FluentControlStrokeBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource FluentInputFillBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FluentInputForegroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FluentInputStrokeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="11,2"/>
@@ -252,9 +252,13 @@
                         <Border x:Name="Edge" BorderBrush="{DynamicResource FluentControlStrokeBottomBrush}" BorderThickness="0,0,0,1" CornerRadius="0,0,4,4" Margin="1,0,1,0" Opacity="0.6"/>
                         <ContentPresenter Margin="11,0,32,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
                                           Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                          TextElement.Foreground="{TemplateBinding Foreground}">
+                            <!-- An empty TextBlock style stops the app-wide one, so the selected item takes the field's
+                                 text colour (FluentInputForegroundBrush), not the page's: they differ on white fields. -->
+                            <ContentPresenter.Resources><Style TargetType="TextBlock"/></ContentPresenter.Resources>
+                        </ContentPresenter>
                         <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" IsHitTestVisible="False"
-                                   Foreground="{DynamicResource SecondaryForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                   Foreground="{DynamicResource FluentInputPlaceholderBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
                         <ToggleButton x:Name="DropDownToggle" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" BorderThickness="0" Focusable="False"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press">
                             <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
@@ -268,8 +272,8 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentControlHoverBrush}"/></Trigger>
-                        <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentControlPressedBrush}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputHoverBrush}"/></Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentInputFocusBrush}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource FluentControlDisabledBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource DisabledForegroundBrush}"/>

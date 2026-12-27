@@ -172,6 +172,8 @@ Fluent keys worth knowing:
 | Key | Colours |
 |-----|---------|
 | `FluentControlFillBrush`, `FluentControlHoverBrush`, `FluentControlPressedBrush` | buttons and fields: at rest, under the pointer, pressed |
+| `FluentInputFillBrush`, `FluentInputHoverBrush`, `FluentInputFocusBrush`, `FluentInputStrokeBrush` | text fields, password fields and drop-downs only: at rest, under the pointer, focused, outline. They follow the control keys until set |
+| `FluentInputForegroundBrush`, `FluentInputPlaceholderBrush` | the text typed into a field; its hint text and glyphs |
 | `FluentControlStrokeBrush`, `FluentCardStrokeBrush`, `FluentDividerBrush` | control outlines, card outlines, dividers |
 | `FluentLayerBrush` | the layer the pages sit on |
 | `FluentFlyoutBrush`, `FluentFlyoutStrokeBrush` | flyouts and menus |

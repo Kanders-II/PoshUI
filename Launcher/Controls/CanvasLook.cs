@@ -132,6 +132,15 @@ namespace Launcher.Controls
                 { "OutputLogBackgroundBrush", dark ? "#1F1F1F" : "#F9F9F9" }, { "OutputLogBorderBrush", dark ? "#383838" : "#E5E5E5" },
                 { "OutputLogTextBrush", dark ? "#E0E0E0" : "#1A1A1A" },
             };
+            // Text fields, password fields and drop-downs draw from their own keys, so a theme can give inputs a
+            // different surface from buttons and page text (white fields on a dark page, say). By default they are
+            // exactly the shared control colours, so nothing changes unless a theme sets them.
+            p["FluentInputFillBrush"] = p["FluentControlFillBrush"];
+            p["FluentInputHoverBrush"] = p["FluentControlHoverBrush"];
+            p["FluentInputFocusBrush"] = p["FluentFieldFocusBrush"];
+            p["FluentInputStrokeBrush"] = p["FluentControlStrokeBrush"];
+            p["FluentInputForegroundBrush"] = p["BodyForegroundBrush"];
+            p["FluentInputPlaceholderBrush"] = p["SecondaryForegroundBrush"];
             // the accent everywhere the engine names one
             foreach (var k in new[] { "PrimaryBrush", "AccentBrush", "SystemAccentColorBrush", "ProgressForegroundBrush",
                                       "TaskActiveAccentBrush", "TextBoxFocusBorderBrush", "FluentAccentBrush" })

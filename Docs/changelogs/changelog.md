@@ -2,6 +2,15 @@
 
 All notable changes to the PoshUI project are documented here.
 
+## [Unreleased]
+
+### Added
+- **Input colours of their own in the Fluent look.** Text fields, password fields and drop-downs draw from
+  `FluentInputFillBrush`, `FluentInputHoverBrush`, `FluentInputFocusBrush`, `FluentInputStrokeBrush`,
+  `FluentInputForegroundBrush` and `FluentInputPlaceholderBrush`, so `Set-UITheme` can give inputs a different
+  surface from buttons and page text (white fields on a dark page, for example). Unset, they follow the shared
+  control colours and nothing changes.
+
 ## [2.0.0] - 2026-12-18
 
 One module, one engine. PoshUI 2.0 is PoshUI.Canvas and PoshUI.exe; the three modules that rendered through
