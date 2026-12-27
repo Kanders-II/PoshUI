@@ -11,13 +11,19 @@ namespace Launcher.Services
 {
     public class DialogService : IDialogService
     {
+        /// <summary>Rethrow when the dialog cannot be created (e.g. its COM class is missing in WinPE), so a caller can
+        /// try another kind of dialog. Off by default: the error is logged and null returned, as before.</summary>
+        public bool ThrowOnError { get; set; }
+        /// <summary>Owner window for the dialog; IntPtr.Zero = the application main window.</summary>
+        public IntPtr OwnerHandle { get; set; }
+
         public string ShowFolderBrowserDialog(string description, string initialPath)
         {
             // Get the window handle for proper dialog ownership
-            IntPtr hwnd = IntPtr.Zero;
+            IntPtr hwnd = OwnerHandle;
             try
             {
-                if (Application.Current?.MainWindow != null)
+                if (hwnd == IntPtr.Zero && Application.Current?.MainWindow != null)
                 {
                     hwnd = new WindowInteropHelper(Application.Current.MainWindow).Handle;
                 }
@@ -82,6 +88,7 @@ namespace Launcher.Services
             catch (Exception ex)
             {
                 LoggingService.Error($"Error showing folder browser dialog: {ex.Message}", ex, component: "DialogService");
+                if (ThrowOnError) throw;
             }
 
             return null; // User cancelled or error

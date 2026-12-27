@@ -796,7 +796,10 @@ namespace Launcher.Services
 
                     var results = _powerShell.Invoke();
 
-                    if (_powerShell.HadErrors)
+                    // Not HadErrors: Windows PowerShell 5.1 sets it for errors the step silenced on purpose
+                    // (-ErrorAction SilentlyContinue / Ignore), which failed steps that had done their work. An
+                    // uncaught throw already surfaces as an exception from Invoke(); a written error lands here.
+                    if (_powerShell.Streams.Error.Count > 0)
                     {
                         var errorMessage = string.Join(Environment.NewLine,
                             _powerShell.Streams.Error);
@@ -1149,6 +1152,9 @@ namespace Launcher.Services
                 if (string.IsNullOrEmpty(stateFilePath) || vm == null || !System.IO.File.Exists(stateFilePath)) return;
                 var json = System.IO.File.ReadAllText(stateFilePath);
                 var m = System.Text.RegularExpressions.Regex.Match(json, "\"CurrentTaskIndex\"\\s*:\\s*(\\d+)");
+                // Add-UICanvasWorkflow -StateFile documents { "name": ..., "completed": N } (and pre-marks the cards
+                // from it); without reading it too, a resumed run showed N steps DONE but ran them all again.
+                if (!m.Success) m = System.Text.RegularExpressions.Regex.Match(json, "\"completed\"\\s*:\\s*(\\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 if (!m.Success) return;
                 int done = int.Parse(m.Groups[1].Value);
                 if (done < 0) done = 0;

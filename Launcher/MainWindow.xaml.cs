@@ -300,7 +300,10 @@ namespace Launcher
             try
             {
                 var vm = DataContext as MainWindowViewModel;
-                TitleBarBackButton.Visibility = Visibility.Visible;
+                // The title-bar back button, unless the app opted out (POSHUI_HIDE_BACK=1): a wizard with its own Back
+                // button does not want a second one that skips its checks.
+                bool hideBack = string.Equals(Environment.GetEnvironmentVariable("POSHUI_HIDE_BACK"), "1", StringComparison.Ordinal);
+                TitleBarBackButton.Visibility = hideBack ? Visibility.Collapsed : Visibility.Visible;
 
                 // Pane header: the window title is already in the title bar.
                 bool hasIcon = vm != null && (!string.IsNullOrEmpty(vm.SidebarHeaderIconPath) || !string.IsNullOrEmpty(vm.SidebarHeaderIconGlyph));

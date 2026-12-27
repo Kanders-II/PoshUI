@@ -1822,30 +1822,121 @@ $InformationPreference = 'Continue'
             return false;
         }
 
-        /// <summary>Opens a folder-browser dialog (on the UI thread) and returns the chosen path, or null.
-        /// Uses the native shell dialog on a full OS; falls back to a WPF-drawn browser when the shell is unavailable.</summary>
-        public string SelectFolder(string description)
+        // Dialog chain, tried in order until one shows:
+        //   Native  - the Explorer-style dialogs (IFileDialog). Not in WinPE: its COM classes are not registered there.
+        //   Classic - the pre-Vista common dialog (comdlg32 GetOpenFileName), which WinPE has. Folders use the
+        //             "open the folder, press Open" form of it, as SHBrowseForFolder fails in WinPE (no shell desktop).
+        //   Wpf     - the engine-drawn list, when neither common dialog can be created.
+        // POSHUI_DIALOGS=Native|Classic|Wpf picks the first one to try (e.g. Classic to see the WinPE path on a desktop).
+        private enum DialogKind { Native = 0, Classic = 1, Wpf = 2 }
+
+        private static DialogKind FirstDialogKind()
+        {
+            var env = Environment.GetEnvironmentVariable("POSHUI_DIALOGS");
+            if (!string.IsNullOrEmpty(env))
+            {
+                if (env.Equals("Classic", StringComparison.OrdinalIgnoreCase)) return DialogKind.Classic;
+                if (env.Equals("Wpf", StringComparison.OrdinalIgnoreCase)) return DialogKind.Wpf;
+                if (env.Equals("Native", StringComparison.OrdinalIgnoreCase)) return DialogKind.Native;
+            }
+            return IsMinimalShellEnvironment() ? DialogKind.Classic : DialogKind.Native;
+        }
+
+        /// <summary>The window a dialog belongs to: the active canvas window, else the main window. A dialog with no
+        /// owner can open behind the app, and in WinPE (no taskbar) it can then never be found again.</summary>
+        private static Window DialogOwnerWindow()
+        {
+            var app = System.Windows.Application.Current;
+            if (app == null) return null;
+            foreach (Window w in app.Windows) if (w.IsActive && w.IsVisible) return w;
+            return app.MainWindow != null && app.MainWindow.IsVisible ? app.MainWindow : null;
+        }
+
+        private sealed class Win32Owner : System.Windows.Forms.IWin32Window
+        {
+            public Win32Owner(IntPtr h) { Handle = h; }
+            public IntPtr Handle { get; private set; }
+        }
+
+        private static System.Windows.Forms.IWin32Window ClassicOwner()
+        {
+            var w = DialogOwnerWindow();
+            if (w == null) return null;
+            var h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+            return h == IntPtr.Zero ? null : new Win32Owner(h);
+        }
+
+        private static string ClassicOpen(string title, string filter, bool folder)
+        {
+            using (var dlg = new System.Windows.Forms.OpenFileDialog())
+            {
+                dlg.AutoUpgradeEnabled = false;   // never the Vista dialog: in WinPE its COM class is missing
+                dlg.RestoreDirectory = true;
+                if (folder)
+                {
+                    // The typed name need not exist; the folder the dialog is in when Open is pressed is the answer.
+                    dlg.Title = string.IsNullOrEmpty(title) ? "Open the folder you want, then press Open" : title + "  (open the folder, then press Open)";
+                    dlg.ValidateNames = false;
+                    dlg.CheckFileExists = false;
+                    dlg.CheckPathExists = true;
+                    dlg.FileName = "Select this folder";
+                    dlg.Filter = "Folders|*.~folders~";
+                }
+                else
+                {
+                    dlg.Title = string.IsNullOrEmpty(title) ? "Select a file" : title;
+                    dlg.Filter = string.IsNullOrEmpty(filter) ? "All files (*.*)|*.*" : filter;
+                    dlg.CheckFileExists = true;
+                }
+                var owner = ClassicOwner();
+                var r = owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog();
+                if (r != System.Windows.Forms.DialogResult.OK) return null;
+                if (!folder) return dlg.FileName;
+                var dir = System.IO.Path.GetDirectoryName(dlg.FileName);
+                if (string.IsNullOrEmpty(dir)) dir = System.IO.Path.GetPathRoot(dlg.FileName);   // a drive root
+                return dir;
+            }
+        }
+
+        /// <summary>Runs the dialog chain on the UI thread. Each step returns the chosen path, null when the user
+        /// cancels, or throws when that kind of dialog cannot be created here (then the next kind is tried).</summary>
+        private string RunDialogChain(string what, Func<string> native, Func<string> classic, Func<string> wpf)
         {
             return (string)_ui.Invoke((Func<string>)(() =>
             {
-                if (!IsMinimalShellEnvironment())
+                var steps = new Func<string>[] { native, classic, wpf };
+                for (int i = (int)FirstDialogKind(); i < steps.Length; i++)
                 {
-                    // The Explorer-style folder dialog (IFileDialog), as the wizard uses - not the old tree browser.
-                    try { return new Launcher.Services.DialogService().ShowFolderBrowserDialog(string.IsNullOrEmpty(description) ? "Select a folder" : description, null); }
-                    catch (Exception ex) { LoggingService.Warn("SelectFolder native dialog failed, using WPF picker: " + ex.Message, component: "CanvasBridge"); }
+                    try { return steps[i](); }
+                    catch (Exception ex)
+                    {
+                        LoggingService.Warn(what + ": the " + ((DialogKind)i) + " dialog could not be shown (" + ex.GetType().Name + ": " + ex.Message + "), trying the next kind.", component: "CanvasBridge");
+                    }
                 }
-                return WpfBrowse(true, description, null);
+                return null;
             }));
         }
 
-        /// <summary>Opens an open-file dialog (on the UI thread) and returns the chosen path, or null.
-        /// Uses the native shell dialog on a full OS; falls back to a WPF-drawn browser when the shell is unavailable.</summary>
+        /// <summary>Opens a folder dialog (on the UI thread, owned by the active window) and returns the chosen path, or null.</summary>
+        public string SelectFolder(string description)
+        {
+            return RunDialogChain("SelectFolder",
+                () =>
+                {
+                    var owner = DialogOwnerWindow();
+                    var svc = new Launcher.Services.DialogService { ThrowOnError = true };
+                    if (owner != null) svc.OwnerHandle = new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+                    return svc.ShowFolderBrowserDialog(string.IsNullOrEmpty(description) ? "Select a folder" : description, null);
+                },
+                () => ClassicOpen(description, null, true),
+                () => WpfBrowse(true, description, null));
+        }
+
+        /// <summary>Opens an open-file dialog (on the UI thread, owned by the active window) and returns the chosen path, or null.</summary>
         public string SelectFile(string title, string filter)
         {
-            return (string)_ui.Invoke((Func<string>)(() =>
-            {
-                if (IsMinimalShellEnvironment()) return WpfBrowse(false, title, filter);
-                try
+            return RunDialogChain("SelectFile",
+                () =>
                 {
                     var dlg = new Microsoft.Win32.OpenFileDialog
                     {
@@ -1853,10 +1944,12 @@ $InformationPreference = 'Continue'
                         Filter = string.IsNullOrEmpty(filter) ? "All files (*.*)|*.*" : filter,
                         CheckFileExists = true
                     };
-                    return dlg.ShowDialog() == true ? dlg.FileName : null;
-                }
-                catch (Exception ex) { LoggingService.Warn("SelectFile native dialog failed, using WPF picker: " + ex.Message, component: "CanvasBridge"); return WpfBrowse(false, title, filter); }
-            }));
+                    var owner = DialogOwnerWindow();
+                    var ok = owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog();
+                    return ok == true ? dlg.FileName : null;
+                },
+                () => ClassicOpen(title, filter, false),
+                () => WpfBrowse(false, title, filter));
         }
 
         // ── WPF-drawn file/folder picker (shell-free; works in minimal environments) ─────────
